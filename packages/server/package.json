@@ -1,0 +1,18 @@
+{
+  "name": "logicboard",
+  "version": "0.1.0",
+  "description": "Local-first feature whiteboard that AI coding agents read and update through MCP",
+  "type": "module",
+  "license": "MIT",
+  "bin": { "logicboard": "./bin/logicboard.js" },
+  "exports": { ".": { "source": "./src/index.ts", "types": "./dist/index.d.ts", "default": "./dist/index.js" } },
+  "files": ["bin", "dist"],
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@logicboard/core": "workspace:*"
+  }
+}
