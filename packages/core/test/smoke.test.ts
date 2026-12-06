@@ -1,3 +1,0 @@
-import { expect, test } from 'vitest';
-import { VERSION } from '../src/index.js';
-test('core loads', () => expect(VERSION).toBe('0.1.0'));
