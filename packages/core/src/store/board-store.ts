@@ -13,6 +13,15 @@ import {
   type FreeElement,
 } from '../schema.js';
 import { toStableJson } from '../stable-json.js';
+import {
+  changesetId,
+  diffBoards,
+  summarizeChangeset,
+  type ChangeSetSummary,
+} from '../changeset/changeset.js';
+import { BoardOp, type BoardOpInput } from '../ops/inputs.js';
+import { applyOp, validateBoard, type OpResult } from '../ops/ops.js';
+import type { Author, ChangeSet, Op } from '../schema.js';
 import { boardPaths, hashText, readTextIfExists, workspacePaths, writeFileAtomic } from './fs.js';
 
 export interface BoardEntry {
@@ -34,12 +43,38 @@ export interface BoardSummary {
 export type StoreEvent =
   | { type: 'board'; boardId: string; rev: number; source: 'api' | 'disk' }
   | { type: 'list' }
-  | { type: 'error'; boardId: string; message: string };
+  | { type: 'error'; boardId: string; message: string }
+  | {
+      type: 'changeset';
+      boardId: string;
+      phase: 'started' | 'ended';
+      changeset: ChangeSet;
+      summary?: ChangeSetSummary;
+    };
+
+export interface ApplyResult {
+  rev: number;
+  results: OpResult[];
+  /** False when the ops changed nothing (e.g. an upsert with identical data). */
+  changed: boolean;
+  /** Cards or links were added or removed (layout should run). */
+  structural: boolean;
+  changesetId?: string;
+}
+
+interface OpenChangeset {
+  cs: ChangeSet;
+  /** Opened automatically by a write outside a change set; ends after a quiet period. */
+  auto: boolean;
+  timer?: NodeJS.Timeout;
+}
 
 export interface StoreOptions {
   /** Delay before changes are written to disk. Default 200 ms. */
   debounceMs?: number;
   now?: () => Date;
+  /** Auto-opened change sets end after this long without writes. Default 5 minutes. */
+  autoEndMs?: number;
 }
 
 export interface MetaPatch {
@@ -76,11 +111,16 @@ export class BoardStore {
   private readonly listeners = new Set<(event: StoreEvent) => void>();
   private readonly debounceMs: number;
   private readonly now: () => Date;
+  private readonly autoEndMs: number;
+  private readonly open = new Map<string, OpenChangeset>();
+  /** Change-set files are rewritten on every AI write: keep writes to one file in order. */
+  private readonly csWrites = new Map<string, Promise<void>>();
 
   private constructor(root: string, opts: StoreOptions) {
     this.root = root;
     this.debounceMs = opts.debounceMs ?? 200;
     this.now = opts.now ?? (() => new Date());
+    this.autoEndMs = opts.autoEndMs ?? 5 * 60_000;
   }
 
   /** Open a workspace. With `init: true`, creates `.logicboard/` if it does not exist. */
@@ -221,6 +261,147 @@ export class BoardStore {
     return entry;
   }
 
+  // ---- typed cards: operations and change sets ----------------------------------------
+
+  /**
+   * Apply operations as one transaction: all of them apply and the result validates, or nothing
+   * changes. AI writes are recorded in the board's open change set (opened automatically if needed).
+   */
+  apply(id: string, author: Author, ops: BoardOpInput[], opts: { client?: string } = {}): ApplyResult {
+    const entry = this.get(id);
+    const parsed = ops.map((op, i) => {
+      const r = BoardOp.safeParse(op);
+      if (!r.success)
+        throw new LogicBoardError('INVALID', formatZodError(ops.length > 1 ? `ops[${i}]` : 'input', r.error));
+      return r.data;
+    });
+    const now = this.now();
+    const draft = structuredClone(entry.board);
+    const results = parsed.map((op, i) => {
+      try {
+        return applyOp(draft, op, { author, now });
+      } catch (err) {
+        if (err instanceof LogicBoardError && parsed.length > 1) {
+          throw new LogicBoardError(err.code, `ops[${i}] (${op.op}): ${err.message}`);
+        }
+        throw err;
+      }
+    });
+    const next = parseValue(Board, { ...draft, updatedAt: now.toISOString() }, 'board');
+    const problems = validateBoard(next);
+    if (problems.length) throw new LogicBoardError('INVALID', problems.join('\n'));
+
+    const changes = diffBoards(entry.board, next, now.toISOString());
+    if (!changes.length) return { rev: entry.rev, results, changed: false, structural: false };
+
+    entry.board = next;
+    let csId: string | undefined;
+    if (author === 'ai') {
+      const open = this.ensureChangeset(id, opts.client);
+      open.cs.ops.push(...changes);
+      csId = open.cs.id;
+      this.persistChangeset(open.cs);
+      if (open.auto) this.scheduleAutoEnd(id, open);
+    }
+    this.bump(id, entry, { board: true, layout: false });
+    return {
+      rev: entry.rev,
+      results,
+      changed: true,
+      structural: changes.some((c: Op) => c.target !== 'note' && (c.op !== 'update' || isRemoval(c))),
+      ...(csId ? { changesetId: csId } : {}),
+    };
+  }
+
+  /** Start a change set for an AI task. An open one on the same board is ended first. */
+  beginChangeset(
+    boardId: string,
+    title: string,
+    client?: string,
+  ): { changeset: ChangeSet; previous?: ChangeSetSummary } {
+    this.get(boardId);
+    const prev = this.open.get(boardId);
+    const previous = prev ? this.endChangeset(prev.cs.id) : undefined;
+    const open = this.startChangeset(boardId, title, false, client);
+    return { changeset: open.cs, ...(previous ? { previous } : {}) };
+  }
+
+  endChangeset(changesetId: string): ChangeSetSummary {
+    const found = [...this.open.entries()].find(([, o]) => o.cs.id === changesetId);
+    if (!found) {
+      const openIds = [...this.open.values()].map((o) => o.cs.id).join(', ') || 'none';
+      throw new LogicBoardError(
+        'NOT_FOUND',
+        `Change set "${changesetId}" is not open (already ended, or never started). Open change sets: ${openIds}.`,
+      );
+    }
+    const [boardId, open] = found;
+    clearTimeout(open.timer);
+    this.open.delete(boardId);
+    open.cs.endedAt = this.now().toISOString();
+    this.persistChangeset(open.cs);
+    const summary = summarizeChangeset(open.cs, this.get(boardId).board);
+    this.emit({ type: 'changeset', boardId, phase: 'ended', changeset: open.cs, summary });
+    return summary;
+  }
+
+  openChangeset(boardId: string): ChangeSet | undefined {
+    return this.open.get(boardId)?.cs;
+  }
+
+  private ensureChangeset(boardId: string, client?: string): OpenChangeset {
+    return this.open.get(boardId) ?? this.startChangeset(boardId, 'Untitled AI change', true, client);
+  }
+
+  private startChangeset(boardId: string, title: string, auto: boolean, client?: string): OpenChangeset {
+    const at = this.now();
+    let id = changesetId(title, at);
+    for (let i = 2; [...this.open.values()].some((o) => o.cs.id === id); i++)
+      id = `${changesetId(title, at)}-${i}`;
+    const cs: ChangeSet = {
+      id,
+      boardId,
+      title,
+      author: 'ai',
+      ...(client ? { client } : {}),
+      startedAt: at.toISOString(),
+      ops: [],
+    };
+    const open: OpenChangeset = { cs, auto };
+    this.open.set(boardId, open);
+    if (auto) this.scheduleAutoEnd(boardId, open);
+    this.emit({ type: 'changeset', boardId, phase: 'started', changeset: cs });
+    return open;
+  }
+
+  private scheduleAutoEnd(boardId: string, open: OpenChangeset): void {
+    clearTimeout(open.timer);
+    open.timer = setTimeout(() => {
+      if (this.open.get(boardId) === open) this.endChangeset(open.cs.id);
+    }, this.autoEndMs);
+    open.timer.unref?.();
+  }
+
+  private persistChangeset(cs: ChangeSet): void {
+    const file = join(boardPaths(this.root, cs.boardId).changesets, `${cs.id}.json`);
+    const text = toStableJson(cs); // snapshot now; the change set keeps changing
+    const job = (this.csWrites.get(file) ?? Promise.resolve())
+      .then(() => this.writeTracked(file, text))
+      .catch((err: unknown) =>
+        this.emit({
+          type: 'error',
+          boardId: cs.boardId,
+          message: `Could not save change set: ${String(err)}`,
+        }),
+      );
+    this.csWrites.set(file, job);
+    this.inflight.add(job);
+    void job.finally(() => {
+      this.inflight.delete(job);
+      if (this.csWrites.get(file) === job) this.csWrites.delete(file);
+    });
+  }
+
   /** Save an image into the board's assets/ folder and return its layout entry. */
   async saveAsset(id: string, fileId: string, mimeType: string, bytes: Uint8Array): Promise<AssetFile> {
     this.get(id);
@@ -288,6 +469,7 @@ export class BoardStore {
     await this.flush();
     for (const timer of this.timers.values()) clearTimeout(timer);
     this.timers.clear();
+    for (const open of this.open.values()) clearTimeout(open.timer);
     this.listeners.clear();
   }
 
@@ -416,4 +598,9 @@ async function pathExists(path: string): Promise<boolean> {
     () => true,
     () => false,
   );
+}
+
+/** An update that marks something removed counts as structural (its arrow and box change). */
+function isRemoval(op: Op): boolean {
+  return op.op === 'update' && (op.after as { status?: string } | undefined)?.status === 'removed';
 }

@@ -46,8 +46,8 @@ pnpm --filter @logicboard/web dev   # Vite dev server on :5173, proxies to a run
 pnpm seed                   # regenerate the demo and "LogicBoard (self)" boards
 ```
 
-| Package | What |
-|---|---|
-| `packages/core` | Zod schemas, board store (files on disk), stable JSON |
+| Package           | What                                                            |
+| ----------------- | --------------------------------------------------------------- |
+| `packages/core`   | Zod schemas, board store (files on disk), stable JSON           |
 | `packages/server` | `logicboard` CLI, Fastify HTTP API, WebSocket hub, file watcher |
-| `packages/web` | React + Excalidraw app |
+| `packages/web`    | React + Excalidraw app                                          |

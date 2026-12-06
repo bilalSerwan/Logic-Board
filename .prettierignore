@@ -2,3 +2,4 @@ dist
 pnpm-lock.yaml
 docs/design/*.svg
 docs
+**/.logicboard
