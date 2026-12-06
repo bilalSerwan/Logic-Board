@@ -178,3 +178,54 @@ describe('runtime', () => {
     }
   });
 });
+
+describe('typed edits over websocket', () => {
+  test('board:apply edits as the human, acks with results, and every tab gets the snapshot', async () => {
+    const a = await connect();
+    const b = await connect();
+    for (const c of [a, b]) {
+      c.send({ type: 'subscribe', boardId: 'live' });
+      await c.waitFor('board:snapshot');
+    }
+    const from = a.messages.length;
+    a.send({ type: 'board:apply', boardId: 'live', requestId: 'r1', ops: [{ op: 'upsertScreen', name: 'Home', elements: ['titleLabel'] }] });
+    const ack = await a.waitFor('board:applied', (m) => m.requestId === 'r1', { from });
+    expect(ack.results).toEqual([expect.objectContaining({ cardId: 's1', created: true })]);
+    const snap = await b.waitFor('board:snapshot', (m) => m.board.cards.length === 1);
+    expect(snap.board.cards[0]).not.toHaveProperty('status'); // human edits get no badge
+    expect(snap.layout.positions.s1).toMatchObject({ pinned: false });
+    await a.waitFor('board:snapshot', (m) => m.board.cards.length === 1, { from });
+  });
+
+  test('an invalid edit returns an error with the request id and changes nothing', async () => {
+    const a = await connect();
+    a.send({ type: 'board:apply', boardId: 'live', requestId: 'bad', ops: [{ op: 'link', from: 'x', to: 'y', type: 'calls' }] });
+    const err = await a.waitFor('error', (m) => m.requestId === 'bad');
+    expect(err).toMatchObject({ code: 'NOT_FOUND', boardId: 'live' });
+    expect(server.store.get('live').board.links).toEqual([]);
+  });
+
+  test('layout:set-position pins a card; board:relayout with unpinAll frees it', async () => {
+    await server.store.apply('live', 'human', [{ op: 'upsertScreen', name: 'Home' }]);
+    const a = await connect();
+    a.send({ type: 'subscribe', boardId: 'live' });
+    await a.waitFor('board:snapshot');
+    a.send({ type: 'layout:set-position', boardId: 'live', itemId: 's1', x: 1000, y: 500, pinned: true });
+    await a.waitFor('board:snapshot', (m) => m.layout.positions.s1?.pinned === true);
+    const from = a.messages.length;
+    a.send({ type: 'board:relayout', boardId: 'live' });
+    a.send({ type: 'board:relayout', boardId: 'live', unpinAll: true });
+    const snap = await a.waitFor('board:snapshot', (m) => m.layout.positions.s1?.pinned === false, { from });
+    expect(snap.layout.positions.s1).toMatchObject({ x: 760, y: 0 });
+    await server.store.flush();
+    const layout = JSON.parse(await readFile(boardPaths(root, 'live').layout, 'utf8'));
+    expect(layout.positions.s1.pinned).toBe(false);
+    a.send({ type: 'layout:set-position', boardId: 'live', itemId: 'nope', x: 0, y: 0, pinned: true });
+    expect(await a.waitFor('error')).toMatchObject({ code: 'NOT_FOUND' });
+  });
+
+  test('hello says which editor opens files', async () => {
+    const a = await connect();
+    expect(await a.waitFor('hello')).toMatchObject({ editor: 'vscode' });
+  });
+});

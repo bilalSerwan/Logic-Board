@@ -1,6 +1,7 @@
 import { Suspense, lazy, useEffect, useState } from 'react';
-import { attempt, initWorkspace, useApp } from './state/store';
+import { attempt, initWorkspace, select, useApp } from './state/store';
 import { EmptyState } from './panels/EmptyState';
+import { Inspector, composeNote } from './panels/Inspector';
 import { Sidebar } from './panels/Sidebar';
 import { TopBar } from './panels/TopBar';
 import { useEffectiveTheme } from './theme/useTheme';
@@ -10,6 +11,7 @@ const Canvas = lazy(() => import('./canvas/Canvas'));
 export function App() {
   const theme = useEffectiveTheme();
   const sidebarOpen = useApp((s) => s.sidebarOpen);
+  const inspectorOpen = useApp((s) => s.inspectorOpen);
   const connected = useApp((s) => s.connected);
   const toast = useApp((s) => s.toast);
 
@@ -18,17 +20,27 @@ export function App() {
       const target = e.target as HTMLElement;
       if (target.closest('input, textarea, [contenteditable="true"], .excalidraw-textEditorContainer'))
         return;
-      if (e.key === '[' && !e.metaKey && !e.ctrlKey)
-        useApp.setState((s) => ({ sidebarOpen: !s.sidebarOpen }));
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      if (e.key === '[') useApp.setState((s) => ({ sidebarOpen: !s.sidebarOpen }));
+      if (e.key === ']') useApp.setState((s) => ({ inspectorOpen: !s.inspectorOpen }));
+      if ((e.key === 'n' || e.key === 'N') && useApp.getState().current) {
+        e.preventDefault();
+        e.stopPropagation(); // Excalidraw has no N shortcut, but keep it ours
+        composeNote();
+      }
+      if (e.key === 'Escape' && !target.closest('.excalidraw')) select(undefined);
     };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
+    // Capture, so it runs before Excalidraw's own key handling.
+    window.addEventListener('keydown', onKey, true);
+    return () => window.removeEventListener('keydown', onKey, true);
   }, []);
 
   return (
     <div className="app">
       <TopBar theme={theme} />
-      <div className={`app-body${sidebarOpen ? '' : ' sidebar-closed'}`}>
+      <div
+        className={`app-body${sidebarOpen ? '' : ' sidebar-closed'}${inspectorOpen ? '' : ' inspector-closed'}`}
+      >
         <Sidebar />
         <main className="main">
           {!connected && (
@@ -43,6 +55,7 @@ export function App() {
             </div>
           )}
         </main>
+        <Inspector />
       </div>
     </div>
   );

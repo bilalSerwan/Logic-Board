@@ -5,7 +5,8 @@ import type { AppState, BinaryFiles, DataURL, ExcalidrawImperativeAPI } from '@e
 import type { AssetFile, Board, BoardSnapshot, Layout } from '@logicboard/core/browser';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { api } from '../state/api';
-import { connection, onBoardMessage, showToast } from '../state/store';
+import { editorUrl } from '../inspector/model';
+import { connection, onBoardMessage, select, setPosition, showToast, useApp } from '../state/store';
 import { buildCardElements, countCards, isLb } from './cardScene';
 import { FreeSync } from './sync';
 
@@ -50,6 +51,12 @@ export default function Canvas({ boardId, snapshot, theme, readOnly }: Props) {
   const latest = useRef<{ board: Board; layout: Layout }>({ board: snapshot.board, layout: snapshot.layout });
   /** Generated card elements currently on the canvas. */
   const cards = useRef<ExcalidrawElement[]>([]);
+  /** Where each card frame was drawn. Excalidraw moves the elements themselves while dragging. */
+  const builtAt = useRef(new Map<string, { x: number; y: number }>());
+  const setCards = (els: ExcalidrawElement[]) => {
+    cards.current = els;
+    builtAt.current = new Map(els.map((el) => [el.id, { x: el.x, y: el.y }]));
+  };
   const pointerDown = useRef(false);
   const cardsPending = useRef(false);
 
@@ -73,7 +80,7 @@ export default function Canvas({ boardId, snapshot, theme, readOnly }: Props) {
 
   const rebuildCards = useCallback(() => {
     const { board, layout } = latest.current;
-    cards.current = buildCardElements(board, layout, theme);
+    setCards(buildCardElements(board, layout, theme));
     setCardCount(countCards(board, layout));
     applyCards();
   }, [theme, applyCards]);
@@ -81,9 +88,81 @@ export default function Canvas({ boardId, snapshot, theme, readOnly }: Props) {
   const rebuildRef = useRef(rebuildCards);
   rebuildRef.current = rebuildCards;
 
+  /** Card or note id an element belongs to, if it is one of ours (not a link or lane). */
+  const itemOf = (el: ExcalidrawElement): string | undefined => {
+    const lb = (el.customData as { lb?: { cardId: string; role: string } } | undefined)?.lb;
+    if (!lb || lb.role === 'link' || lb.role === 'lane') return undefined;
+    const { board } = latest.current;
+    return board.cards.some((c) => c.id === lb.cardId) || board.notes.some((n) => n.id === lb.cardId)
+      ? lb.cardId
+      : undefined;
+  };
+
+  /** Ids selected on the canvas, so changes from the inspector are told apart from ours. */
+  const canvasSelection = useRef<string | undefined>(undefined);
+  const lastSelectionKey = useRef('');
+  const selected = useApp((s) => s.selection);
+
+  const selectOnCanvas = useCallback((id: string | undefined) => {
+    const excalidraw = apiRef.current;
+    if (!excalidraw || canvasSelection.current === id) return;
+    canvasSelection.current = id;
+    const ids = id ? cards.current.filter((el) => el.groupIds.includes(`lb:${id}`)).map((el) => el.id) : [];
+    excalidraw.updateScene({
+      appState: {
+        selectedElementIds: Object.fromEntries(ids.map((i) => [i, true])),
+        selectedGroupIds: id ? { [`lb:${id}`]: true } : {},
+      } as never,
+      captureUpdate: CaptureUpdateAction.NEVER,
+    });
+  }, []);
+
+  // Inspector → canvas.
+  useEffect(
+    () =>
+      useApp.subscribe((s, prev) => {
+        if (s.selection !== prev.selection) selectOnCanvas(s.selection);
+      }),
+    [selectOnCanvas],
+  );
+
+  /**
+   * After a drag: cards and notes whose frame moved are saved where they were dropped, pinned.
+   * The cards are rebuilt at once (links follow) instead of waiting for the server.
+   */
+  const commitDrags = useCallback(() => {
+    const excalidraw = apiRef.current;
+    if (!excalidraw) return;
+    const scene = new Map(excalidraw.getSceneElementsIncludingDeleted().map((el) => [el.id, el]));
+    const { board, layout } = latest.current;
+    let moved = false;
+    const positions = { ...layout.positions };
+    for (const built of cards.current) {
+      const lb = (built.customData as { lb: { role: string; cardId: string } }).lb;
+      if (lb.role !== 'frame') continue;
+      const now = scene.get(built.id);
+      const was = builtAt.current.get(built.id);
+      const pos = positions[lb.cardId];
+      if (!now || !was || !pos || now.isDeleted) continue;
+      const dx = now.x - was.x;
+      const dy = now.y - was.y;
+      if (Math.abs(dx) < 1 && Math.abs(dy) < 1) continue;
+      const x = Math.round(pos.x + dx);
+      const y = Math.round(pos.y + dy);
+      positions[lb.cardId] = { ...pos, x, y, pinned: true };
+      setPosition(lb.cardId, x, y, true);
+      moved = true;
+    }
+    if (moved) {
+      latest.current = { board, layout: { ...layout, positions } };
+      setCards(buildCardElements(board, latest.current.layout, theme));
+    }
+    return moved;
+  }, [theme]);
+
   const initialData = useMemo(() => {
     const viewport = loadViewport(boardId);
-    cards.current = buildCardElements(snapshot.board, snapshot.layout, theme);
+    setCards(buildCardElements(snapshot.board, snapshot.layout, theme));
     return {
       elements: [...cards.current, ...(snapshot.layout.free as unknown as ExcalidrawElement[])],
       appState: viewport
@@ -156,6 +235,19 @@ export default function Canvas({ boardId, snapshot, theme, readOnly }: Props) {
         send: (msg) => connection.send(msg),
       });
       void loadFiles(snapshot.layout.files);
+      // First visit to a board: fit the whole board in view, but never zoom in past 100%.
+      if (!loadViewport(boardId)) {
+        setTimeout(() => {
+          excalidraw.scrollToContent(undefined, { fitToViewport: true, viewportZoomFactor: 0.9 });
+          if (excalidraw.getAppState().zoom.value > 1) {
+            excalidraw.updateScene({
+              appState: { zoom: { value: 1 as never } },
+              captureUpdate: CaptureUpdateAction.NEVER,
+            });
+            excalidraw.scrollToContent();
+          }
+        });
+      }
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [boardId],
@@ -222,6 +314,27 @@ export default function Canvas({ boardId, snapshot, theme, readOnly }: Props) {
   const onChange = (elements: readonly ExcalidrawElement[], appState: AppState, files: BinaryFiles) => {
     const free = elements.filter((el) => !isLb(el));
     syncRef.current?.onLocalChange(free);
+
+    // Canvas → inspector: the one card or note selected (a group selects all its elements).
+    const picked = new Set<string>();
+    for (const el of elements)
+      if (appState.selectedElementIds[el.id]) {
+        const id = itemOf(el);
+        if (id) picked.add(id);
+      }
+    const sel = picked.size === 1 ? [...picked][0] : undefined;
+    const key = Object.keys(appState.selectedElementIds).join(',');
+    if (key !== lastSelectionKey.current) {
+      lastSelectionKey.current = key;
+      canvasSelection.current = sel;
+      if (sel || picked.size > 1 || !key) select(sel);
+    }
+
+    // Cards are changed through the inspector or agents, never deleted on the canvas.
+    if (!pointerDown.current && elements.some((el) => isLb(el) && el.isDeleted)) {
+      showToast('Remove cards from the inspector, so their links go too.');
+      setTimeout(applyCards);
+    }
     uploadNewFiles(files);
     setCount(free.filter((el) => !el.isDeleted).length);
     clearTimeout(viewportTimer.current);
@@ -235,20 +348,71 @@ export default function Canvas({ boardId, snapshot, theme, readOnly }: Props) {
     }, 500);
   };
 
+  /** The pointer was released: save drags, then put back cards held while it was down. */
+  const onRelease = () => {
+    if (!pointerDown.current) return;
+    pointerDown.current = false;
+    syncRef.current?.setPointerDown(false);
+    const moved = !readOnly && commitDrags();
+    if (cardsPending.current || moved) applyCards();
+  };
+  const releaseRef = useRef(onRelease);
+  releaseRef.current = onRelease;
+  // Excalidraw reports pointer moves, not the release itself: listen for it, after Excalidraw's own handler.
+  useEffect(() => {
+    const up = () => setTimeout(() => releaseRef.current());
+    window.addEventListener('pointerup', up);
+    return () => window.removeEventListener('pointerup', up);
+  }, []);
+
+  /**
+   * Double-click on a card: a Function card opens its file in the editor; other cards focus the
+   * inspector. Excalidraw would otherwise start a text label inside the card's frame.
+   */
+  const onDoubleClick = (e: React.MouseEvent) => {
+    const excalidraw = apiRef.current;
+    if (!excalidraw) return;
+    const st = excalidraw.getAppState();
+    const sx = (e.clientX - st.offsetLeft) / st.zoom.value - st.scrollX;
+    const sy = (e.clientY - st.offsetTop) / st.zoom.value - st.scrollY;
+    const hit = cards.current.find((el) => {
+      const lb = (el.customData as { lb: { role: string } }).lb;
+      return (
+        lb.role === 'frame' && sx >= el.x && sx <= el.x + el.width && sy >= el.y && sy <= el.y + el.height
+      );
+    });
+    const id = hit && itemOf(hit);
+    if (!id) return;
+    e.stopPropagation();
+    e.preventDefault();
+    select(id);
+    const card = latest.current.board.cards.find((c) => c.id === id);
+    const { editor, workspace } = useApp.getState();
+    if (card?.type === 'function' && workspace) {
+      window.location.href = editorUrl(editor, workspace.root, card.file, card.line);
+      return;
+    }
+    useApp.setState({ inspectorOpen: true });
+    setTimeout(() => document.querySelector<HTMLElement>('.inspector .insp-input')?.focus());
+  };
+
   return (
-    <div className="canvas-root" data-element-count={count} data-card-count={cardCount}>
+    <div
+      className="canvas-root"
+      data-element-count={count}
+      data-card-count={cardCount}
+      data-item-selected={selected ? '' : undefined}
+      onDoubleClickCapture={onDoubleClick}
+    >
       <Excalidraw
         initialData={initialData}
         excalidrawAPI={onApi}
         onChange={onChange}
         onPointerUpdate={({ button }) => {
-          const down = button === 'down';
-          syncRef.current?.setPointerDown(down);
-          if (pointerDown.current && !down) {
-            pointerDown.current = false;
-            if (cardsPending.current) applyCards();
-          }
-          pointerDown.current = down;
+          if (button === 'down' && !pointerDown.current) {
+            pointerDown.current = true;
+            syncRef.current?.setPointerDown(true);
+          } else if (button === 'up' && pointerDown.current) onRelease();
         }}
         theme={theme}
         viewModeEnabled={readOnly}

@@ -109,7 +109,8 @@ export class BoardStore {
   private readonly entries = new Map<string, BoardEntry>();
   private readonly errors = new Map<string, string>();
   /** Hash of the content we last wrote to (or read from) each file, to ignore our own writes. */
-  private readonly knownHash = new Map<string, string>();
+  /** Hashes of the last few versions the store itself wrote, per file (watcher echoes are ignored). */
+  private readonly knownHash = new Map<string, string[]>();
   private readonly dirty = new Map<string, Dirty>();
   private readonly timers = new Map<string, NodeJS.Timeout>();
   private readonly inflight = new Set<Promise<void>>();
@@ -118,8 +119,8 @@ export class BoardStore {
   private readonly now: () => Date;
   private readonly autoEndMs: number;
   private readonly open = new Map<string, OpenChangeset>();
-  /** Change-set files are rewritten on every AI write: keep writes to one file in order. */
-  private readonly csWrites = new Map<string, Promise<void>>();
+  /** The latest write per file; the next write to that file waits for it. */
+  private readonly fileWrites = new Map<string, Promise<void>>();
   private readonly layoutJobs = new Map<string, Promise<void>>();
   private readonly autoLayout: boolean;
 
@@ -405,22 +406,9 @@ export class BoardStore {
 
   private persistChangeset(cs: ChangeSet): void {
     const file = join(boardPaths(this.root, cs.boardId).changesets, `${cs.id}.json`);
-    const text = toStableJson(cs); // snapshot now; the change set keeps changing
-    const job = (this.csWrites.get(file) ?? Promise.resolve())
-      .then(() => this.writeTracked(file, text))
-      .catch((err: unknown) =>
-        this.emit({
-          type: 'error',
-          boardId: cs.boardId,
-          message: `Could not save change set: ${String(err)}`,
-        }),
-      );
-    this.csWrites.set(file, job);
-    this.inflight.add(job);
-    void job.finally(() => {
-      this.inflight.delete(job);
-      if (this.csWrites.get(file) === job) this.csWrites.delete(file);
-    });
+    void this.writeTracked(file, toStableJson(cs)).catch((err: unknown) =>
+      this.emit({ type: 'error', boardId: cs.boardId, message: `Could not save change set: ${String(err)}` }),
+    );
   }
 
   /** The Re-layout button: lay out unpinned cards again (or every card with unpinAll). */
@@ -530,7 +518,7 @@ export class BoardStore {
     const file = parts[1];
     if (parts.length !== 2 || (file !== 'board.json' && file !== 'layout.json')) return;
     const text = await readTextIfExists(absPath);
-    if (text !== undefined && this.knownHash.get(absPath) === hashText(text)) return;
+    if (text !== undefined && this.knownHash.get(absPath)?.includes(hashText(text))) return;
     await this.loadBoard(id, 'disk');
   }
 
@@ -591,8 +579,8 @@ export class BoardStore {
       const prev = this.entries.get(id);
       const rev = (prev?.rev ?? 0) + 1;
       this.entries.set(id, { board, layout, rev });
-      this.knownHash.set(paths.board, hashText(boardText));
-      if (layoutText !== undefined) this.knownHash.set(paths.layout, hashText(layoutText));
+      this.rememberHash(paths.board, boardText);
+      if (layoutText !== undefined) this.rememberHash(paths.layout, layoutText);
       const hadError = this.errors.delete(id);
 
       if (this.autoLayout && this.missingPositions({ board, layout, rev }))
@@ -647,14 +635,27 @@ export class BoardStore {
     await Promise.all(jobs);
   }
 
+  /**
+   * Write a file the store owns. Writes to the same file run one after another, so a slow older
+   * write can never land after a newer one.
+   */
+  private rememberHash(file: string, text: string): void {
+    const hashes = [...(this.knownHash.get(file) ?? []), hashText(text)];
+    this.knownHash.set(file, hashes.slice(-8));
+  }
+
   private async writeTracked(file: string, text: string): Promise<void> {
-    this.knownHash.set(file, hashText(text));
-    const job = writeFileAtomic(file, text);
+    this.rememberHash(file, text);
+    const job = (this.fileWrites.get(file) ?? Promise.resolve())
+      .catch(() => undefined)
+      .then(() => writeFileAtomic(file, text));
+    this.fileWrites.set(file, job);
     this.inflight.add(job);
     try {
       await job;
     } finally {
       this.inflight.delete(job);
+      if (this.fileWrites.get(file) === job) this.fileWrites.delete(file);
     }
   }
 

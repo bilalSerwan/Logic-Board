@@ -20,6 +20,17 @@ const ClientMessageSchema = z.discriminatedUnion('type', [
     elements: z.array(z.unknown()),
     files: z.record(z.string(), z.object({ mimeType: z.string(), path: z.string() })).optional(),
   }),
+  // Ops are validated by the store (BoardOp), which gives better messages.
+  z.object({ type: z.literal('board:apply'), boardId: z.string(), requestId: z.string().max(64), ops: z.array(z.unknown()).min(1).max(100) }),
+  z.object({
+    type: z.literal('layout:set-position'),
+    boardId: z.string(),
+    itemId: z.string(),
+    x: z.number().finite(),
+    y: z.number().finite(),
+    pinned: z.boolean(),
+  }),
+  z.object({ type: z.literal('board:relayout'), boardId: z.string(), unpinAll: z.boolean().optional() }),
 ]);
 
 interface Client {
@@ -75,11 +86,16 @@ export class Hub {
       version: VERSION,
       root: this.store.root,
       workspace: existsSync(this.store.paths.config),
+      editor: this.store.config.editor,
     });
     this.send(client, { type: 'boards:list', boards: this.store.list() });
   }
 
   private receive(client: Client, raw: string): void {
+    void this.receiveAsync(client, raw);
+  }
+
+  private async receiveAsync(client: Client, raw: string): Promise<void> {
     let msg: ClientMessage;
     try {
       const parsed = ClientMessageSchema.safeParse(JSON.parse(raw));
@@ -115,10 +131,29 @@ export class Hub {
           }
           break;
         }
+        // The sender gets the snapshot too: the server may have laid out or merged things.
+        case 'board:apply': {
+          const res = await this.store.apply(msg.boardId, 'human', msg.ops);
+          this.send(client, {
+            type: 'board:applied',
+            boardId: msg.boardId,
+            requestId: msg.requestId,
+            rev: res.rev,
+            results: res.results,
+          });
+          break;
+        }
+        case 'layout:set-position':
+          this.store.setPosition(msg.boardId, msg.itemId, { x: msg.x, y: msg.y }, msg.pinned);
+          break;
+        case 'board:relayout':
+          await this.store.relayout(msg.boardId, msg.unpinAll ? { unpinAll: true } : {});
+          break;
       }
     } catch (err) {
       const code = err instanceof LogicBoardError ? err.code : 'IO';
-      this.send(client, { type: 'error', boardId: msg.boardId, code, message: errorMessage(err) });
+      const requestId = msg.type === 'board:apply' ? { requestId: msg.requestId } : {};
+      this.send(client, { type: 'error', boardId: msg.boardId, ...requestId, code, message: errorMessage(err) });
       // A conflicting client needs the current state to recover.
       if (code === 'CONFLICT' && this.store.has(msg.boardId)) {
         const { board, layout, rev } = this.store.get(msg.boardId);

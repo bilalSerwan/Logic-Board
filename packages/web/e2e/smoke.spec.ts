@@ -3,59 +3,26 @@
  * the acceptance criteria: boards can be created, renamed and archived; free drawing is saved to
  * layout.json; editing board.json on disk updates the open browser.
  */
-import { spawn, type ChildProcess } from 'node:child_process';
-import { cp, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { writeFile } from 'node:fs/promises';
 import { expect, test, type Page } from '@playwright/test';
+import { startServer, type TestServer } from './server';
 
-const repoRoot = join(import.meta.dirname, '..', '..', '..');
-let workdir: string;
-let server: ChildProcess;
-let url: string;
+let srv: TestServer;
 const pageErrors: string[] = [];
+const boardFile = (id: string, file: 'board.json' | 'layout.json') => srv.boardFile(id, file);
+const readJson = (file: string) => srv.readJson(file);
 
-const boardFile = (id: string, file: 'board.json' | 'layout.json') =>
-  join(workdir, '.logicboard', 'boards', id, file);
-const readJson = async (file: string) => JSON.parse(await readFile(file, 'utf8')) as Record<string, unknown>;
-
-test.beforeAll(async () => {
-  workdir = await mkdtemp(join(tmpdir(), 'lb-e2e-'));
-  await cp(join(repoRoot, 'examples', 'demo-repo'), workdir, { recursive: true });
-  await rm(join(workdir, '.logicboard', '.runtime.json'), { force: true });
-  server = spawn(
-    process.execPath,
-    [
-      join(repoRoot, 'packages', 'server', 'bin', 'logicboard.js'),
-      '--cwd',
-      workdir,
-      '--no-open',
-      '--port',
-      '0',
-    ],
-    { stdio: ['ignore', 'pipe', 'inherit'] },
-  );
-  url = await new Promise<string>((resolve, reject) => {
-    let out = '';
-    server.stdout!.on('data', (chunk: Buffer) => {
-      out += chunk.toString();
-      const m = /board\s+(http:\/\/\S+)/.exec(out);
-      if (m?.[1]) resolve(m[1]);
-    });
-    server.once('exit', (code) => reject(new Error(`server exited with ${code}: ${out}`)));
-    setTimeout(() => reject(new Error(`server did not start: ${out}`)), 15_000);
-  });
+// Each test gets its own server and copy of the demo repo, so they can run alone or in any order.
+test.beforeEach(async () => {
+  srv = await startServer();
 });
-
-test.afterAll(async () => {
-  server?.kill('SIGTERM');
-  await new Promise((r) => server?.once('exit', r));
-  await rm(workdir, { recursive: true, force: true });
+test.afterEach(async () => {
+  await srv.stop();
 });
 
 async function open(page: Page, hash = '') {
   page.on('pageerror', (err) => pageErrors.push(err.message));
-  await page.goto(`${url}/${hash}`);
+  await page.goto(`${srv.url}/${hash}`);
 }
 
 test('Phase 1 acceptance: boards, free drawing, live reload from disk', async ({ page }) => {
@@ -136,10 +103,16 @@ test('Phase 1 acceptance: boards, free drawing, live reload from disk', async ({
 });
 
 test('a second tab sees free drawing from the first', async ({ browser }) => {
+  const res = await fetch(`${srv.url}/api/boards`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ title: 'OTP sign-in' }),
+  });
+  expect(res.ok).toBe(true);
   const a = await browser.newPage();
   const b = await browser.newPage();
-  await open(a, '#/b/login-with-otp');
-  await open(b, '#/b/login-with-otp');
+  await open(a, '#/b/otp-sign-in');
+  await open(b, '#/b/otp-sign-in');
   await expect(a.locator('.topbar .board-title')).toHaveText('OTP sign-in');
   await expect(b.locator('.topbar .board-title')).toHaveText('OTP sign-in');
 
@@ -152,11 +125,11 @@ test('a second tab sees free drawing from the first', async ({ browser }) => {
 
   await expect
     .poll(async () =>
-      ((await readJson(boardFile('login-with-otp', 'layout.json'))).free as Array<{ type: string }>).map(
+      ((await readJson(boardFile('otp-sign-in', 'layout.json'))).free as Array<{ type: string }>).map(
         (e) => e.type,
       ),
     )
-    .toEqual(['rectangle', 'ellipse']);
+    .toEqual(['ellipse']);
   // Tab B received it live, without a reload.
-  await expect(b.locator('.canvas-root')).toHaveAttribute('data-element-count', '2');
+  await expect(b.locator('.canvas-root')).toHaveAttribute('data-element-count', '1');
 });

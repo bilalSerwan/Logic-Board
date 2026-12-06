@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { api } from '../state/api';
-import { attempt, setTheme, useApp } from '../state/store';
+import { attempt, relayout, setTheme, useApp } from '../state/store';
 import { Branch, HalfCircle, Moon, Sun } from './icons';
 
 export function TopBar({ theme }: { theme: 'light' | 'dark' }) {
@@ -49,6 +49,18 @@ export function TopBar({ theme }: { theme: 'light' | 'dark' }) {
         </a>
       )}
       <div className="spacer" />
+      {board && board.cards.length > 0 && (
+        <button
+          className="btn"
+          title="Tidy the cards into lanes. Pinned cards stay put; shift-click to move them too."
+          onClick={(e) => {
+            if (!e.shiftKey) return relayout();
+            if (confirm('Re-layout every card, including the ones you pinned?')) relayout(true);
+          }}
+        >
+          Re-layout
+        </button>
+      )}
       <button className="btn pill" disabled title="Review mode arrives in Phase 3">
         <HalfCircle /> Review mode
       </button>

@@ -297,3 +297,33 @@ describe('external changes', () => {
     await reopened.close();
   });
 });
+
+describe('write ordering', () => {
+  test('back-to-back saves of one file land in order, newest last', async () => {
+    const { id } = await store.create({ title: 'Order' });
+    const el = (n: number) => ({ id: `e${n}`, type: 'rectangle' });
+    for (let i = 1; i <= 5; i++) {
+      store.setFree(id, { elements: [el(i)] });
+      void store.flush(id);
+    }
+    await store.flush();
+    const layout = await readJson(boardPaths(root, id).layout);
+    expect(layout.free).toEqual([el(5)]);
+  });
+
+  test('the watcher ignores echoes of earlier self-writes, not only the last one', async () => {
+    const { id } = await store.create({ title: 'Echo' });
+    store.setFree(id, { elements: [{ id: 'a', type: 'rectangle' }] });
+    await store.flush();
+    const older = await readFile(boardPaths(root, id).layout, 'utf8');
+    store.setFree(id, { elements: [{ id: 'b', type: 'rectangle' }] });
+    await store.flush();
+    const events: StoreEvent[] = [];
+    store.on((e) => events.push(e));
+    // A late watcher event that still sees the older content must not reload it.
+    await writeFile(boardPaths(root, id).layout, older);
+    await store.handleFileChange(boardPaths(root, id).layout);
+    expect(events).toEqual([]);
+    expect(store.get(id).layout.free).toEqual([{ id: 'b', type: 'rectangle' }]);
+  });
+});

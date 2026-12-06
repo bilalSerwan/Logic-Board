@@ -1,4 +1,11 @@
-import type { BoardListItem, BoardSnapshot, ServerMessage } from '@logicboard/core/browser';
+import type {
+  BoardListItem,
+  BoardOpInput,
+  BoardSnapshot,
+  OpResult,
+  ServerMessage,
+  WorkspaceConfig,
+} from '@logicboard/core/browser';
 import { create } from 'zustand';
 import { api } from './api';
 import { Connection, defaultWsUrl } from './ws';
@@ -20,6 +27,13 @@ export interface AppState {
   sidebarOpen: boolean;
   /** The sidebar shows its new-board input. */
   creatingBoard: boolean;
+  /** Editor for "Open in editor" links, from config.json. */
+  editor: WorkspaceConfig['editor'];
+  /** Selected card or note id on the current board. */
+  selection: string | undefined;
+  inspectorOpen: boolean;
+  /** Bumped to ask the inspector for its note composer (the N key). */
+  composeNote: number;
 }
 
 export const connection = new Connection(defaultWsUrl());
@@ -39,6 +53,10 @@ export const useApp = create<AppState>(() => ({
   theme: storedTheme ?? 'system',
   sidebarOpen: true,
   creatingBoard: false,
+  editor: 'vscode',
+  selection: undefined,
+  inspectorOpen: true,
+  composeNote: 0,
 }));
 
 /** Listeners that need every server message for the current board (the canvas). */
@@ -65,7 +83,7 @@ export function selectBoard(id: string | undefined): void {
   const prev = useApp.getState().currentId;
   if (prev === id) return;
   if (prev) connection.send({ type: 'unsubscribe', boardId: prev });
-  useApp.setState({ currentId: id, current: undefined, boardError: undefined });
+  useApp.setState({ currentId: id, current: undefined, boardError: undefined, selection: undefined });
   if (id) connection.send({ type: 'subscribe', boardId: id });
   const hash = id ? `#/b/${encodeURIComponent(id)}` : '';
   if (location.hash !== hash) history.replaceState(null, '', hash || location.pathname);
@@ -75,7 +93,10 @@ function handle(msg: ServerMessage): void {
   const state = useApp.getState();
   switch (msg.type) {
     case 'hello':
-      useApp.setState({ workspace: { root: msg.root, exists: msg.workspace, version: msg.version } });
+      useApp.setState({
+        workspace: { root: msg.root, exists: msg.workspace, version: msg.version },
+        editor: msg.editor,
+      });
       break;
     case 'boards:list': {
       useApp.setState({ boards: msg.boards });
@@ -87,14 +108,22 @@ function handle(msg: ServerMessage): void {
     }
     case 'board:snapshot':
       if (msg.boardId === state.currentId) {
+        const sel = state.selection;
+        const still =
+          !sel || msg.board.cards.some((c) => c.id === sel) || msg.board.notes.some((n) => n.id === sel);
         useApp.setState({
           current: { boardId: msg.boardId, board: msg.board, layout: msg.layout, rev: msg.rev },
           boardError: undefined,
+          ...(still ? {} : { selection: undefined }),
         });
       }
       break;
+    case 'board:applied':
+      settle(msg.requestId, undefined, msg.results);
+      break;
     case 'error':
-      if (msg.boardId && msg.boardId === state.currentId && msg.code === 'INVALID') {
+      if (msg.requestId) settle(msg.requestId, new Error(msg.message));
+      else if (msg.boardId && msg.boardId === state.currentId && msg.code === 'INVALID') {
         useApp.setState({ boardError: msg.message });
       } else if (msg.code !== 'CONFLICT') {
         showToast(msg.message);
@@ -106,6 +135,53 @@ function handle(msg: ServerMessage): void {
   if ('boardId' in msg && msg.boardId === useApp.getState().currentId) {
     for (const l of boardListeners) l(msg);
   }
+}
+
+// ---- typed edits (inspector) ------------------------------------------------------------
+
+const pending = new Map<
+  string,
+  { resolve: (r: OpResult[]) => void; reject: (e: Error) => void; timer: ReturnType<typeof setTimeout> }
+>();
+let requestSeq = 0;
+
+function settle(requestId: string, err: Error | undefined, results?: OpResult[]): void {
+  const p = pending.get(requestId);
+  if (!p) return;
+  pending.delete(requestId);
+  clearTimeout(p.timer);
+  if (err) p.reject(err);
+  else p.resolve(results ?? []);
+}
+
+/** Apply ops to the current board as the person. Rejects with the server's message. */
+export function applyOps(ops: BoardOpInput[]): Promise<OpResult[]> {
+  const boardId = useApp.getState().currentId;
+  if (!boardId) return Promise.reject(new Error('No board is open.'));
+  const requestId = `r${++requestSeq}`;
+  return new Promise((resolve, reject) => {
+    if (!connection.send({ type: 'board:apply', boardId, requestId, ops })) {
+      reject(new Error('Not connected to the LogicBoard server.'));
+      return;
+    }
+    const timer = setTimeout(() => settle(requestId, new Error('The server did not answer.')), 10_000);
+    pending.set(requestId, { resolve, reject, timer });
+  });
+}
+
+/** Save where a card or note was dragged to (pinned) or unpin it. */
+export function setPosition(itemId: string, x: number, y: number, pinned = true): void {
+  const boardId = useApp.getState().currentId;
+  if (boardId) connection.send({ type: 'layout:set-position', boardId, itemId, x, y, pinned });
+}
+
+export function relayout(unpinAll = false): void {
+  const boardId = useApp.getState().currentId;
+  if (boardId) connection.send({ type: 'board:relayout', boardId, ...(unpinAll ? { unpinAll } : {}) });
+}
+
+export function select(id: string | undefined): void {
+  if (useApp.getState().selection !== id) useApp.setState({ selection: id });
 }
 
 export function startConnection(): void {
