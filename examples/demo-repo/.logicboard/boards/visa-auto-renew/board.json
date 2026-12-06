@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "id": "visa-auto-renew",
+  "title": "Visa Card Auto Renew",
+  "archived": false,
+  "refs": {
+    "jira": "FL-1234",
+    "branch": "feature/visa-auto-renew"
+  },
+  "cards": [],
+  "links": [],
+  "notes": [],
+  "seq": {},
+  "updatedAt": "2026-12-06T12:00:00.000Z"
+}

@@ -2,8 +2,8 @@ node_modules
 dist
 coverage
 *.tsbuildinfo
-.logicboard/.runtime.json
-.logicboard/exports/
+**/.logicboard/.runtime.json
+**/.logicboard/exports/
 test-results
 playwright-report
 .DS_Store

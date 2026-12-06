@@ -1,0 +1,171 @@
+import { existsSync } from 'node:fs';
+import { appendFile, readFile } from 'node:fs/promises';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { BoardStore, VERSION, WORKSPACE_DIR } from '@logicboard/core';
+import { findRunningServer } from './runtime.js';
+import { gettingStartedSketch } from './sketch.js';
+import { startServer } from './start.js';
+
+const HELP = `LogicBoard ${VERSION}: one board per feature, drawn and read by your AI agents.
+
+Usage
+  logicboard [--cwd <dir>] [--port <n>] [--no-open]   Start the board for this repo and open the browser
+  logicboard init [--cwd <dir>]                       Create .logicboard/ with a sample board
+  logicboard mcp                                      MCP server over stdio (Phase 2)
+  logicboard export <board> --format md|png           Export a board (Phase 3)
+  logicboard --version | --help
+`;
+
+export interface CliArgs {
+  command: string;
+  positional: string[];
+  cwd: string;
+  port: number | undefined;
+  open: boolean;
+  help: boolean;
+  version: boolean;
+}
+
+export function parseArgs(argv: string[]): CliArgs {
+  const args: CliArgs = {
+    command: 'start',
+    positional: [],
+    cwd: process.cwd(),
+    port: undefined,
+    open: !process.env.CI,
+    help: false,
+    version: false,
+  };
+  const rest = [...argv];
+  while (rest.length) {
+    const arg = rest.shift()!;
+    if (arg === '--cwd') args.cwd = resolve(rest.shift() ?? '.');
+    else if (arg === '--port') args.port = Number(rest.shift());
+    else if (arg === '--no-open') args.open = false;
+    else if (arg === '--help' || arg === '-h') args.help = true;
+    else if (arg === '--version' || arg === '-v') args.version = true;
+    else if (arg.startsWith('-')) throw new Error(`Unknown option ${arg}\n\n${HELP}`);
+    else if (
+      args.command === 'start' &&
+      args.positional.length === 0 &&
+      ['init', 'mcp', 'export', 'start'].includes(arg)
+    )
+      args.command = arg;
+    else args.positional.push(arg);
+  }
+  if (args.port !== undefined && !Number.isInteger(args.port)) throw new Error('--port needs a number');
+  return args;
+}
+
+/** The repo root: the nearest folder (from cwd up) with `.logicboard/` or `.git`, else cwd. */
+export function findRoot(cwd: string): string {
+  for (const marker of [WORKSPACE_DIR, '.git']) {
+    let dir = resolve(cwd);
+    for (;;) {
+      if (existsSync(join(dir, marker))) return dir;
+      const parent = dirname(dir);
+      if (parent === dir) break;
+      dir = parent;
+    }
+  }
+  return resolve(cwd);
+}
+
+/** The built web app: next to the compiled CLI when installed, or packages/web/dist in this monorepo. */
+function findWebDir(): string | undefined {
+  const here = dirname(fileURLToPath(import.meta.url));
+  return [join(here, 'web'), join(here, '..', '..', 'web', 'dist')].find((d) =>
+    existsSync(join(d, 'index.html')),
+  );
+}
+
+const GITIGNORE_LINES = [`${WORKSPACE_DIR}/.runtime.json`, `${WORKSPACE_DIR}/exports/`];
+
+export async function init(root: string, log: (line: string) => void = console.log): Promise<void> {
+  const store = await BoardStore.open(root);
+  const existed = await store.exists();
+  await store.init();
+  if (!existed || store.list().length === 0) {
+    const board = await store.create({ title: 'Getting started' });
+    store.setFree(board.id, { elements: gettingStartedSketch() });
+  }
+  await store.close();
+
+  const gitignore = join(root, '.gitignore');
+  const current = existsSync(gitignore) ? await readFile(gitignore, 'utf8') : '';
+  const missing = GITIGNORE_LINES.filter((l) => !current.split(/\r?\n/).includes(l));
+  if (missing.length) {
+    const prefix = current && !current.endsWith('\n') ? '\n' : '';
+    await appendFile(gitignore, `${prefix}${missing.join('\n')}\n`);
+  }
+
+  log(existed ? `LogicBoard workspace already exists in ${root}` : `Created ${join(root, WORKSPACE_DIR)}/`);
+  log('');
+  log('Next:');
+  log('  npx logicboard                                   # open the board in your browser');
+  log('  claude mcp add logicboard -- npx logicboard mcp  # let Claude Code read and draw (Phase 2)');
+}
+
+async function start(args: CliArgs): Promise<void> {
+  const root = findRoot(args.cwd);
+  const openBrowser = async (url: string) => {
+    if (!args.open) return;
+    const { default: open } = await import('open');
+    await open(url).catch(() => undefined);
+  };
+
+  const running = await findRunningServer(root);
+  if (running) {
+    console.log(`LogicBoard is already running for ${root}\n  ${running.url}`);
+    await openBrowser(running.url);
+    return;
+  }
+
+  const webDir = findWebDir();
+  const server = await startServer({ root, ...(args.port ? { port: args.port } : {}), webDir });
+  const workspace = await server.store.exists();
+  console.log(`LogicBoard ${VERSION}`);
+  console.log(
+    `  repo   ${root}${workspace ? '' : '  (no .logicboard/ yet: create it from the browser or run `logicboard init`)'}`,
+  );
+  console.log(`  board  ${server.url}`);
+  if (!webDir) console.log('  note   web app not built: run `pnpm build` (API and WebSocket still work)');
+  console.log('  stop   Ctrl+C');
+  await openBrowser(server.url);
+
+  const stop = async () => {
+    await server.close();
+    process.exit(0);
+  };
+  process.once('SIGINT', () => void stop());
+  process.once('SIGTERM', () => void stop());
+}
+
+export async function main(argv = process.argv.slice(2)): Promise<void> {
+  const args = parseArgs(argv);
+  if (args.version) return void console.log(VERSION);
+  if (args.help) return void console.log(HELP);
+  switch (args.command) {
+    case 'start':
+      return start(args);
+    case 'init':
+      return init(findRoot(args.cwd));
+    case 'mcp':
+      console.error('logicboard mcp: the MCP server arrives in Phase 2.');
+      process.exitCode = 1;
+      return;
+    case 'export':
+      console.error('logicboard export: export arrives in Phase 3.');
+      process.exitCode = 1;
+      return;
+  }
+}
+
+const isEntry = process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+if (isEntry) {
+  main().catch((err: unknown) => {
+    console.error(err instanceof Error ? err.message : err);
+    process.exit(1);
+  });
+}

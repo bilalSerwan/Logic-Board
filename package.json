@@ -12,7 +12,9 @@
     "lint": "eslint .",
     "format": "prettier --write .",
     "test": "vitest run",
-    "check": "pnpm typecheck && pnpm lint && pnpm test"
+    "check": "pnpm typecheck && pnpm lint && pnpm test",
+    "lb": "node packages/server/scripts/lb.mjs",
+    "seed": "node --conditions=source --import tsx packages/server/scripts/seed.ts"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.5",
