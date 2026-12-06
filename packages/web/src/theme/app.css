@@ -243,7 +243,7 @@ input.board-title {
   flex: none;
 }
 .board-item .more {
-  visibility: hidden;
+  opacity: 0;
   background: none;
   border: none;
   width: 22px;
@@ -252,8 +252,10 @@ input.board-title {
   color: var(--lb-text-muted);
 }
 .board-item:hover .more,
+.board-item.active .more,
+.board-item .more:focus-visible,
 .board-item .more[aria-expanded='true'] {
-  visibility: visible;
+  opacity: 1;
 }
 .board-item .more:hover {
   background: var(--lb-border);
@@ -356,6 +358,10 @@ input.board-title {
   position: relative;
   flex: 1;
   min-height: 0;
+}
+.canvas-root {
+  position: absolute;
+  inset: 0;
 }
 .banner {
   padding: 8px 16px;

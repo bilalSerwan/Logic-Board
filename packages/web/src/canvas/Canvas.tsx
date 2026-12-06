@@ -43,7 +43,7 @@ export default function Canvas({ boardId, snapshot, theme, readOnly }: Props) {
   const assets = useRef(new Map<string, AssetFile>(Object.entries(snapshot.layout.files)));
   const uploading = useRef(new Set<string>());
   const viewportTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
-  const [empty, setEmpty] = useState(snapshot.layout.free.length === 0);
+  const [count, setCount] = useState(snapshot.layout.free.length);
 
   const initialData = useMemo(() => {
     const viewport = loadViewport(boardId);
@@ -128,7 +128,7 @@ export default function Canvas({ boardId, snapshot, theme, readOnly }: Props) {
         if (msg.type === 'board:snapshot') {
           sync.onRemote({ rev: msg.rev, elements: msg.layout.free as unknown as ExcalidrawElement[] });
           void loadFiles(msg.layout.files);
-          setEmpty(msg.layout.free.length === 0 && (apiRef.current?.getSceneElements().length ?? 0) === 0);
+          setCount(apiRef.current?.getSceneElements().length ?? msg.layout.free.length);
         } else if (msg.type === 'layout:ack') {
           sync.onAck(msg.rev);
         } else if (msg.type === 'error' && msg.code === 'CONFLICT') {
@@ -160,9 +160,9 @@ export default function Canvas({ boardId, snapshot, theme, readOnly }: Props) {
   };
 
   const onChange = (elements: readonly ExcalidrawElement[], appState: AppState, files: BinaryFiles) => {
-    syncRef.current?.onLocalChange();
+    syncRef.current?.onLocalChange(elements);
     uploadNewFiles(files);
-    setEmpty(!elements.some((el) => !el.isDeleted));
+    setCount(elements.filter((el) => !el.isDeleted).length);
     clearTimeout(viewportTimer.current);
     viewportTimer.current = setTimeout(() => {
       const viewport: Viewport = {
@@ -175,7 +175,7 @@ export default function Canvas({ boardId, snapshot, theme, readOnly }: Props) {
   };
 
   return (
-    <>
+    <div className="canvas-root" data-element-count={count}>
       <Excalidraw
         initialData={initialData}
         excalidrawAPI={onApi}
@@ -187,13 +187,13 @@ export default function Canvas({ boardId, snapshot, theme, readOnly }: Props) {
           canvasActions: { loadScene: false, saveToActiveFile: false, toggleTheme: false, export: false },
         }}
       />
-      {empty && !readOnly && (
+      {count === 0 && !readOnly && (
         <div className="canvas-hint">
           Sketch anything here. It is saved to <span className="mono">layout.json</span>.
           <br />
           Typed cards from your AI agent arrive in Phase 2.
         </div>
       )}
-    </>
+    </div>
   );
 }

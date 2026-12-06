@@ -154,4 +154,20 @@ describe('FreeSync', () => {
     vi.runAllTimers();
     expect(sent).toHaveLength(1);
   });
+
+  test('dispose while the canvas is tearing down (empty scene) never sends a delete-all', () => {
+    sync.onLocalChange(scene);
+    vi.runAllTimers();
+    scene = [];
+    sync.dispose();
+    expect(sent).toHaveLength(0);
+  });
+
+  test('dispose sends a pending edit using the scene from the last onChange', () => {
+    const edited = [el('a', 2)];
+    sync.onLocalChange(edited);
+    scene = [];
+    sync.dispose();
+    expect(sent).toEqual([expect.objectContaining({ elements: edited })]);
+  });
 });

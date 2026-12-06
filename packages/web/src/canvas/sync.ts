@@ -113,6 +113,8 @@ export class FreeSync<T extends SceneElement> {
   private pointerDown = false;
   private deferred: { rev: number; elements: readonly T[] } | null = null;
   private forceNext = false;
+  /** Scene as of the last onChange. */
+  private latest: readonly T[] | undefined;
   private readonly debounceMs: number;
 
   constructor(private readonly opts: FreeSyncOptions<T>) {
@@ -121,9 +123,10 @@ export class FreeSync<T extends SceneElement> {
     this.debounceMs = opts.debounceMs ?? 400;
   }
 
-  /** Call from Excalidraw's onChange. Cheap when nothing changed. */
-  onLocalChange(): void {
-    if (this.forceNext || hasLocalChanges(this.opts.getElements(), this.synced)) this.schedule();
+  /** Call from Excalidraw's onChange with its elements. Cheap when nothing changed. */
+  onLocalChange(elements: readonly T[] = this.opts.getElements()): void {
+    this.latest = elements;
+    if (this.forceNext || hasLocalChanges(elements, this.synced)) this.schedule();
   }
 
   /** Something outside the elements changed (an image finished uploading): send again. */
@@ -162,15 +165,15 @@ export class FreeSync<T extends SceneElement> {
     this.rev = snap.rev;
     this.synced = versionsOf(snap.elements);
     this.opts.setElements(elements);
+    this.latest = elements;
     if (hasUnsent) this.schedule();
   }
 
   /** Send pending changes now (e.g. before switching boards). */
-  flush(): void {
+  flush(elements: readonly T[] = this.opts.getElements()): void {
     clearTimeout(this.timer);
     this.timer = undefined;
     if (this.inflight) return; // goes out after the ack
-    const elements = this.opts.getElements();
     if (!this.forceNext && !hasLocalChanges(elements, this.synced)) return;
     const live = elements.filter((el) => !el.isDeleted);
     const sent = this.opts.send({
@@ -186,9 +189,16 @@ export class FreeSync<T extends SceneElement> {
     }
   }
 
+  /**
+   * The canvas is closing. Send an edit that is still waiting for its debounce, using the scene from
+   * the last onChange: while unmounting, Excalidraw may already report an empty scene, and sending
+   * that would delete everything.
+   */
   dispose(): void {
-    this.flush();
+    const pending = this.timer !== undefined;
     clearTimeout(this.timer);
+    this.timer = undefined;
+    if (pending && this.latest) this.flush(this.latest);
   }
 
   private schedule(): void {
