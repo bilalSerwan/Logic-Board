@@ -48,7 +48,14 @@ export async function buildApp(opts: AppOptions): Promise<{ app: FastifyInstance
     await app.register(fastifyStatic, { root: opts.webDir, wildcard: false });
     // Single-page app: unknown non-API GETs get index.html.
     app.setNotFoundHandler((req, reply) => {
-      if (req.method === 'GET' && !req.url.startsWith('/api/') && req.url !== '/ws') {
+      const path = req.url.split('?')[0] ?? '';
+      // Routes like /b/x get the app; missing files (/fonts/x.woff2) get a real 404.
+      if (
+        req.method === 'GET' &&
+        !path.startsWith('/api/') &&
+        path !== '/ws' &&
+        !/\.[a-z0-9]+$/i.test(path)
+      ) {
         return reply.sendFile('index.html');
       }
       return reply

@@ -1,0 +1,182 @@
+import type { BoardListItem } from '@logicboard/core/browser';
+import { useEffect, useRef, useState } from 'react';
+import { api } from '../state/api';
+import { attempt, selectBoard, useApp } from '../state/store';
+
+export function Sidebar() {
+  const boards = useApp((s) => s.boards);
+  const currentId = useApp((s) => s.currentId);
+  const connected = useApp((s) => s.connected);
+  const workspace = useApp((s) => s.workspace);
+  const [query, setQuery] = useState('');
+  const creating = useApp((s) => s.creatingBoard);
+  const setCreating = (creatingBoard: boolean) => useApp.setState({ creatingBoard, sidebarOpen: true });
+  const [showArchived, setShowArchived] = useState(false);
+
+  const q = query.trim().toLowerCase();
+  const match = (b: BoardListItem) => !q || b.title.toLowerCase().includes(q) || b.id.includes(q);
+  const open = boards.filter((b) => !b.archived && match(b));
+  const archived = boards.filter((b) => b.archived && match(b));
+
+  const create = async (title: string) => {
+    setCreating(false);
+    if (!title.trim()) return;
+    const board = await attempt(() => api.createBoard(title.trim()));
+    if (board) selectBoard(board.id);
+  };
+
+  return (
+    <nav className="sidebar" aria-label="Boards">
+      <input
+        className="sidebar-search"
+        type="search"
+        placeholder="⌕  Search boards…"
+        aria-label="Search boards"
+        value={query}
+        onChange={(e) => setQuery(e.target.value)}
+      />
+      <div className="section-label">
+        Boards
+        <button
+          title="New board"
+          aria-label="New board"
+          onClick={() => setCreating(true)}
+          disabled={!workspace?.exists}
+        >
+          +
+        </button>
+      </div>
+      <ul className="board-list">
+        {open.map((b) => (
+          <BoardRow key={b.id} board={b} active={b.id === currentId} />
+        ))}
+        {open.length === 0 && q && <li className="section-label">No match</li>}
+      </ul>
+      {creating ? (
+        <input
+          className="new-board-input"
+          autoFocus
+          placeholder="Feature name, e.g. Login with OTP"
+          aria-label="New board title"
+          onBlur={(e) => void create(e.currentTarget.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') void create(e.currentTarget.value);
+            if (e.key === 'Escape') setCreating(false);
+          }}
+        />
+      ) : (
+        <button className="new-board" onClick={() => setCreating(true)} disabled={!workspace?.exists}>
+          + New board
+        </button>
+      )}
+      {archived.length > 0 && (
+        <div className="archived">
+          <button
+            className="section-label archived-toggle"
+            aria-expanded={showArchived}
+            onClick={() => setShowArchived(!showArchived)}
+          >
+            Archived ({archived.length}) {showArchived ? '▾' : '▸'}
+          </button>
+          {showArchived && (
+            <ul className="board-list">
+              {archived.map((b) => (
+                <BoardRow key={b.id} board={b} active={b.id === currentId} />
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
+      <div className="sidebar-footer">
+        {workspace && (
+          <span className="path" title={workspace.root}>
+            {workspace.root}
+          </span>
+        )}
+        <span>
+          <span className={`status-dot${connected ? '' : ' off'}`} />
+          {connected ? `server ${location.host}` : 'reconnecting…'}
+        </span>
+      </div>
+    </nav>
+  );
+}
+
+function BoardRow({ board, active }: { board: BoardListItem; active: boolean }) {
+  const [renaming, setRenaming] = useState(false);
+  const [menu, setMenu] = useState(false);
+  const menuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!menu) return;
+    const close = (e: MouseEvent) => {
+      if (!menuRef.current?.contains(e.target as Node)) setMenu(false);
+    };
+    document.addEventListener('mousedown', close);
+    return () => document.removeEventListener('mousedown', close);
+  }, [menu]);
+
+  const rename = async (value: string) => {
+    setRenaming(false);
+    const title = value.trim();
+    if (title && title !== board.title) await attempt(() => api.patchBoard(board.id, { title }));
+  };
+  const setArchived = async (archived: boolean) => {
+    setMenu(false);
+    await attempt(() => api.patchBoard(board.id, { archived }));
+  };
+
+  return (
+    <li
+      className={`board-item${active ? ' active' : ''}`}
+      aria-current={active ? 'page' : undefined}
+      title={board.error ?? board.title}
+      onClick={() => !renaming && selectBoard(board.id)}
+      onDoubleClick={() => setRenaming(true)}
+    >
+      {renaming ? (
+        <input
+          autoFocus
+          defaultValue={board.title}
+          aria-label="Board title"
+          onClick={(e) => e.stopPropagation()}
+          onBlur={(e) => void rename(e.currentTarget.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') void rename(e.currentTarget.value);
+            if (e.key === 'Escape') setRenaming(false);
+          }}
+        />
+      ) : (
+        <span className="name">{board.title}</span>
+      )}
+      {board.error && <span className="error-dot" aria-label="This board's file has an error" />}
+      <button
+        className="more"
+        aria-label={`Actions for ${board.title}`}
+        aria-expanded={menu}
+        onClick={(e) => {
+          e.stopPropagation();
+          setMenu(!menu);
+        }}
+      >
+        ⋯
+      </button>
+      {menu && (
+        <div className="menu" ref={menuRef} role="menu" onClick={(e) => e.stopPropagation()}>
+          <button
+            role="menuitem"
+            onClick={() => {
+              setMenu(false);
+              setRenaming(true);
+            }}
+          >
+            Rename
+          </button>
+          <button role="menuitem" onClick={() => void setArchived(!board.archived)}>
+            {board.archived ? 'Unarchive' : 'Archive'}
+          </button>
+        </div>
+      )}
+    </li>
+  );
+}

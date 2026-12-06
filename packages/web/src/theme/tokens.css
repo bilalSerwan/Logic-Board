@@ -1,0 +1,79 @@
+/* LogicBoard design tokens (see docs/DESIGN.md §3). All UI colors come from here. */
+:root {
+  --lb-bg: #fafaf7;
+  --lb-surface: #ffffff;
+  --lb-surface-2: #f6f5f0;
+  --lb-surface-3: #f1efe8;
+  --lb-border: #e4e4e0;
+  --lb-border-strong: #d6d4cc;
+  --lb-text: #1d1d1b;
+  --lb-text-muted: #6b6b66;
+  --lb-text-faint: #8a8a84;
+  --lb-focus: #2563eb;
+  --lb-inverse: #1d1d1b;
+  --lb-inverse-text: #ffffff;
+
+  --lb-contract: #e0b100;
+  --lb-contract-bg: #fff4c2;
+  --lb-screen: #475569;
+  --lb-screen-bg: #ffffff;
+  --lb-rule: #3b82f6;
+  --lb-rule-bg: #e3eeff;
+  --lb-function: #8b5cf6;
+  --lb-function-bg: #f0eaff;
+  --lb-state: #14b8a6;
+  --lb-state-bg: #ddf6f2;
+  --lb-note: #e6d670;
+  --lb-note-bg: #fff7ae;
+  --lb-decision: #22c55e;
+  --lb-decision-bg: #e3f8ea;
+
+  --lb-new: #16a34a;
+  --lb-new-bg: #ddf5e4;
+  --lb-changed: #d97706;
+  --lb-changed-bg: #fdebcf;
+  --lb-removed: #dc2626;
+  --lb-removed-bg: #fde2e2;
+  --lb-ai: #6d28d9;
+  --lb-ai-bg: #ede7fe;
+  --lb-jira: #1d4ed8;
+  --lb-jira-bg: #e8f0fe;
+
+  --lb-font-ui: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --lb-font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --lb-dim-opacity: 0.35;
+  --lb-radius: 8px;
+  --lb-topbar-h: 52px;
+  --lb-sidebar-w: 240px;
+  color-scheme: light;
+}
+
+[data-theme='dark'] {
+  --lb-bg: #121212;
+  --lb-surface: #1c1c1a;
+  --lb-surface-2: #252522;
+  --lb-surface-3: #2e2e2a;
+  --lb-border: #34342f;
+  --lb-border-strong: #45453f;
+  --lb-text: #edede8;
+  --lb-text-muted: #a3a39b;
+  --lb-text-faint: #85857e;
+  --lb-focus: #60a5fa;
+  --lb-inverse: #edede8;
+  --lb-inverse-text: #121212;
+
+  --lb-contract-bg: #3a3212;
+  --lb-rule-bg: #16233d;
+  --lb-function-bg: #261c3d;
+  --lb-state-bg: #0f2e2a;
+  --lb-note-bg: #3b3714;
+  --lb-decision-bg: #12301d;
+  --lb-new-bg: #12301d;
+  --lb-changed-bg: #3a2a10;
+  --lb-removed-bg: #3a1515;
+  --lb-ai: #c4b5fd;
+  --lb-ai-bg: #2e2250;
+  --lb-jira: #93c5fd;
+  --lb-jira-bg: #172554;
+  color-scheme: dark;
+}
