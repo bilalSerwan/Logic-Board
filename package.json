@@ -14,7 +14,7 @@
     "test": "vitest run",
     "check": "pnpm typecheck && pnpm lint && pnpm test",
     "lb": "node packages/server/scripts/lb.mjs",
-    "seed": "node --conditions=source --import tsx packages/server/scripts/seed.ts",
+    "seed": "node --conditions=@logicboard/source --import tsx packages/server/scripts/seed.ts",
     "test:e2e": "pnpm build && playwright test -c packages/web/playwright.config.ts"
   },
   "devDependencies": {

@@ -12,7 +12,7 @@ const HELP = `LogicBoard ${VERSION}: one board per feature, drawn and read by yo
 Usage
   logicboard [--cwd <dir>] [--port <n>] [--no-open]   Start the board for this repo and open the browser
   logicboard init [--cwd <dir>]                       Create .logicboard/ with a sample board
-  logicboard mcp                                      MCP server over stdio (Phase 2)
+  logicboard mcp [--cwd <dir>]                        MCP server over stdio for AI agents (starts the board if needed)
   logicboard export <board> --format md|png           Export a board (Phase 3)
   logicboard --version | --help
 `;
@@ -82,11 +82,15 @@ function findWebDir(): string | undefined {
 
 const GITIGNORE_LINES = [`${WORKSPACE_DIR}/.runtime.json`, `${WORKSPACE_DIR}/exports/`];
 
-export async function init(root: string, log: (line: string) => void = console.log): Promise<void> {
+export async function init(
+  root: string,
+  log: (line: string) => void = console.log,
+  opts: { sample?: boolean } = {},
+): Promise<void> {
   const store = await BoardStore.open(root);
   const existed = await store.exists();
   await store.init();
-  if (!existed || store.list().length === 0) {
+  if ((opts.sample ?? true) && (!existed || store.list().length === 0)) {
     const board = await store.create({ title: 'Getting started' });
     store.setFree(board.id, { elements: gettingStartedSketch() });
   }
@@ -104,7 +108,7 @@ export async function init(root: string, log: (line: string) => void = console.l
   log('');
   log('Next:');
   log('  npx logicboard                                   # open the board in your browser');
-  log('  claude mcp add logicboard -- npx logicboard mcp  # let Claude Code read and draw (Phase 2)');
+  log('  claude mcp add logicboard -- npx logicboard mcp  # let Claude Code read and draw');
 }
 
 async function start(args: CliArgs): Promise<void> {
@@ -151,10 +155,11 @@ export async function main(argv = process.argv.slice(2)): Promise<void> {
       return start(args);
     case 'init':
       return init(findRoot(args.cwd));
-    case 'mcp':
-      console.error('logicboard mcp: the MCP server arrives in Phase 2.');
-      process.exitCode = 1;
+    case 'mcp': {
+      const { runBridge } = await import('./mcp/bridge.js');
+      await runBridge({ root: findRoot(args.cwd) });
       return;
+    }
     case 'export':
       console.error('logicboard export: export arrives in Phase 3.');
       process.exitCode = 1;

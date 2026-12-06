@@ -41,6 +41,7 @@ export async function startServer(opts: StartOptions): Promise<RunningServer> {
     store,
     webDir: opts.webDir,
     logger: opts.logger ?? false,
+    url: () => info?.url,
     onWorkspaceCreated: async () => {
       await startWatching();
       if (info)

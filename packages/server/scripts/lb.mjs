@@ -5,9 +5,11 @@ import { fileURLToPath } from 'node:url';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const cli = join(here, '..', 'src', 'cli.ts');
+// Absolute, so it works whatever the working directory is (e.g. `logicboard mcp` started by an agent).
+const tsx = import.meta.resolve('tsx');
 const child = spawn(
   process.execPath,
-  ['--conditions=source', '--import', 'tsx', cli, ...process.argv.slice(2)],
+  ['--conditions=@logicboard/source', '--import', tsx, cli, ...process.argv.slice(2)],
   {
     stdio: 'inherit',
     cwd: process.env.INIT_CWD ?? process.cwd(),

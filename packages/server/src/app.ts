@@ -5,6 +5,7 @@ import fastifyWebsocket from '@fastify/websocket';
 import { LogicBoardError, type BoardStore } from '@logicboard/core';
 import Fastify, { type FastifyInstance } from 'fastify';
 import { registerRoutes } from './http/routes.js';
+import { registerMcp } from './mcp/http.js';
 import { Hub } from './ws/hub.js';
 
 export interface AppOptions {
@@ -13,11 +14,15 @@ export interface AppOptions {
   webDir?: string | undefined;
   logger?: boolean;
   onWorkspaceCreated?: () => Promise<void>;
+  /** Base URL once listening, for links in MCP results. */
+  url?: () => string | undefined;
 }
 
 const STATUS_BY_CODE: Record<string, number> = { NOT_FOUND: 404, INVALID: 400, CONFLICT: 409, IO: 500 };
 
-export async function buildApp(opts: AppOptions): Promise<{ app: FastifyInstance; hub: Hub }> {
+export async function buildApp(
+  opts: AppOptions,
+): Promise<{ app: FastifyInstance; hub: Hub; mcp: ReturnType<typeof registerMcp> }> {
   const app = Fastify({ logger: opts.logger ?? false, bodyLimit: 1024 * 1024 });
   const hub = new Hub(opts.store);
 
@@ -42,7 +47,14 @@ export async function buildApp(opts: AppOptions): Promise<{ app: FastifyInstance
 
   await app.register(fastifyWebsocket);
   hub.register(app);
-  registerRoutes(app, { store: opts.store, onWorkspaceCreated: opts.onWorkspaceCreated ?? (async () => {}) });
+  const onWorkspaceCreated = opts.onWorkspaceCreated ?? (async () => {});
+  registerRoutes(app, { store: opts.store, onWorkspaceCreated });
+  const mcp = registerMcp(app, {
+    store: opts.store,
+    onWorkspaceCreated,
+    ...(opts.url ? { url: opts.url } : {}),
+  });
+  app.addHook('onClose', async () => mcp.close());
 
   if (opts.webDir && existsSync(join(opts.webDir, 'index.html'))) {
     await app.register(fastifyStatic, { root: opts.webDir, wildcard: false });
@@ -54,6 +66,7 @@ export async function buildApp(opts: AppOptions): Promise<{ app: FastifyInstance
         req.method === 'GET' &&
         !path.startsWith('/api/') &&
         path !== '/ws' &&
+        path !== '/mcp' &&
         !/\.[a-z0-9]+$/i.test(path)
       ) {
         return reply.sendFile('index.html');
@@ -64,5 +77,5 @@ export async function buildApp(opts: AppOptions): Promise<{ app: FastifyInstance
     });
   }
 
-  return { app, hub };
+  return { app, hub, mcp };
 }

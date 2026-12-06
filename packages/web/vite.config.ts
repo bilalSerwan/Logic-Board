@@ -6,7 +6,7 @@ const server = process.env.LOGICBOARD_SERVER ?? 'http://127.0.0.1:4317';
 
 export default defineConfig({
   plugins: [react()],
-  resolve: { conditions: ['source', ...defaultClientConditions] },
+  resolve: { conditions: ['@logicboard/source', ...defaultClientConditions] },
   server: {
     port: 5173,
     proxy: {
