@@ -2,10 +2,11 @@ import { CaptureUpdateAction, Excalidraw } from '@excalidraw/excalidraw';
 import '@excalidraw/excalidraw/index.css';
 import type { ExcalidrawElement, FileId } from '@excalidraw/excalidraw/element/types';
 import type { AppState, BinaryFiles, DataURL, ExcalidrawImperativeAPI } from '@excalidraw/excalidraw/types';
-import type { AssetFile, BoardSnapshot } from '@logicboard/core/browser';
+import type { AssetFile, Board, BoardSnapshot, Layout } from '@logicboard/core/browser';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { api } from '../state/api';
 import { connection, onBoardMessage, showToast } from '../state/store';
+import { buildCardElements, countCards, isLb } from './cardScene';
 import { FreeSync } from './sync';
 
 interface Props {
@@ -44,11 +45,47 @@ export default function Canvas({ boardId, snapshot, theme, readOnly }: Props) {
   const uploading = useRef(new Set<string>());
   const viewportTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const [count, setCount] = useState(snapshot.layout.free.length);
+  const [cardCount, setCardCount] = useState(countCards(snapshot.board, snapshot.layout));
+  /** The latest board and layout from the server, to rebuild cards (e.g. when the theme changes). */
+  const latest = useRef<{ board: Board; layout: Layout }>({ board: snapshot.board, layout: snapshot.layout });
+  /** Generated card elements currently on the canvas. */
+  const cards = useRef<ExcalidrawElement[]>([]);
+  const pointerDown = useRef(false);
+  const cardsPending = useRef(false);
+
+  const freeElements = () =>
+    (apiRef.current?.getSceneElementsIncludingDeleted() ?? []).filter((el) => !isLb(el));
+
+  /** Put the current card elements on the canvas, next to the free drawings. */
+  const applyCards = useCallback(() => {
+    const excalidraw = apiRef.current;
+    if (!excalidraw) return;
+    if (pointerDown.current) {
+      cardsPending.current = true; // never pull a card out from under the pointer
+      return;
+    }
+    cardsPending.current = false;
+    excalidraw.updateScene({
+      elements: [...cards.current, ...freeElements()],
+      captureUpdate: CaptureUpdateAction.NEVER,
+    });
+  }, []);
+
+  const rebuildCards = useCallback(() => {
+    const { board, layout } = latest.current;
+    cards.current = buildCardElements(board, layout, theme);
+    setCardCount(countCards(board, layout));
+    applyCards();
+  }, [theme, applyCards]);
+
+  const rebuildRef = useRef(rebuildCards);
+  rebuildRef.current = rebuildCards;
 
   const initialData = useMemo(() => {
     const viewport = loadViewport(boardId);
+    cards.current = buildCardElements(snapshot.board, snapshot.layout, theme);
     return {
-      elements: snapshot.layout.free as unknown as ExcalidrawElement[],
+      elements: [...cards.current, ...(snapshot.layout.free as unknown as ExcalidrawElement[])],
       appState: viewport
         ? { scrollX: viewport.scrollX, scrollY: viewport.scrollY, zoom: { value: viewport.zoom as never } }
         : {},
@@ -103,13 +140,18 @@ export default function Canvas({ boardId, snapshot, theme, readOnly }: Props) {
   const onApi = useCallback(
     (excalidraw: ExcalidrawImperativeAPI) => {
       apiRef.current = excalidraw;
+      // For e2e tests and debugging in the browser console.
+      (window as unknown as { __logicboard?: unknown }).__logicboard = { excalidraw };
       syncRef.current = new FreeSync<ExcalidrawElement>({
         boardId,
         rev: snapshot.rev,
         elements: snapshot.layout.free as unknown as ExcalidrawElement[],
-        getElements: () => excalidraw.getSceneElementsIncludingDeleted(),
+        getElements: () => excalidraw.getSceneElementsIncludingDeleted().filter((el) => !isLb(el)),
         setElements: (elements) =>
-          excalidraw.updateScene({ elements, captureUpdate: CaptureUpdateAction.NEVER }),
+          excalidraw.updateScene({
+            elements: [...cards.current, ...elements],
+            captureUpdate: CaptureUpdateAction.NEVER,
+          }),
         getFiles: referencedFiles,
         send: (msg) => connection.send(msg),
       });
@@ -126,17 +168,35 @@ export default function Canvas({ boardId, snapshot, theme, readOnly }: Props) {
         const sync = syncRef.current;
         if (!sync) return;
         if (msg.type === 'board:snapshot') {
+          latest.current = { board: msg.board, layout: msg.layout };
+          rebuildCards();
           sync.onRemote({ rev: msg.rev, elements: msg.layout.free as unknown as ExcalidrawElement[] });
           void loadFiles(msg.layout.files);
-          setCount(apiRef.current?.getSceneElements().length ?? msg.layout.free.length);
+          setCount(freeElements().filter((el) => !el.isDeleted).length);
         } else if (msg.type === 'layout:ack') {
           sync.onAck(msg.rev);
         } else if (msg.type === 'error' && msg.code === 'CONFLICT') {
           sync.onConflict();
         }
       }),
-    [loadFiles],
+    [loadFiles, rebuildCards],
   );
+
+  // Cards are drawn with the theme's own colors (not Excalidraw's invert), so rebuild on theme change.
+  const firstTheme = useRef(theme);
+  useEffect(() => {
+    if (theme === firstTheme.current) return;
+    firstTheme.current = theme;
+    rebuildCards();
+  }, [theme, rebuildCards]);
+
+  // Card text is measured when the elements are built. Excalidraw loads its fonts lazily, so
+  // rebuild whenever a font finishes loading, or text measured with a fallback font gets clipped.
+  useEffect(() => {
+    const onFonts = () => rebuildRef.current();
+    document.fonts.addEventListener('loadingdone', onFonts);
+    return () => document.fonts.removeEventListener('loadingdone', onFonts);
+  }, []);
 
   useEffect(() => () => syncRef.current?.dispose(), []);
 
@@ -160,9 +220,10 @@ export default function Canvas({ boardId, snapshot, theme, readOnly }: Props) {
   };
 
   const onChange = (elements: readonly ExcalidrawElement[], appState: AppState, files: BinaryFiles) => {
-    syncRef.current?.onLocalChange(elements);
+    const free = elements.filter((el) => !isLb(el));
+    syncRef.current?.onLocalChange(free);
     uploadNewFiles(files);
-    setCount(elements.filter((el) => !el.isDeleted).length);
+    setCount(free.filter((el) => !el.isDeleted).length);
     clearTimeout(viewportTimer.current);
     viewportTimer.current = setTimeout(() => {
       const viewport: Viewport = {
@@ -175,23 +236,31 @@ export default function Canvas({ boardId, snapshot, theme, readOnly }: Props) {
   };
 
   return (
-    <div className="canvas-root" data-element-count={count}>
+    <div className="canvas-root" data-element-count={count} data-card-count={cardCount}>
       <Excalidraw
         initialData={initialData}
         excalidrawAPI={onApi}
         onChange={onChange}
-        onPointerUpdate={({ button }) => syncRef.current?.setPointerDown(button === 'down')}
+        onPointerUpdate={({ button }) => {
+          const down = button === 'down';
+          syncRef.current?.setPointerDown(down);
+          if (pointerDown.current && !down) {
+            pointerDown.current = false;
+            if (cardsPending.current) applyCards();
+          }
+          pointerDown.current = down;
+        }}
         theme={theme}
         viewModeEnabled={readOnly}
         UIOptions={{
           canvasActions: { loadScene: false, saveToActiveFile: false, toggleTheme: false, export: false },
         }}
       />
-      {count === 0 && !readOnly && (
+      {count === 0 && cardCount === 0 && !readOnly && (
         <div className="canvas-hint">
-          Sketch anything here. It is saved to <span className="mono">layout.json</span>.
+          Ask your AI agent to map this feature here, or sketch anything.
           <br />
-          Typed cards from your AI agent arrive in Phase 2.
+          Drawings are saved to <span className="mono">layout.json</span>.
         </div>
       )}
     </div>
