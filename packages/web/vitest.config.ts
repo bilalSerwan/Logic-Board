@@ -5,5 +5,5 @@ import { defineProject } from 'vitest/config';
 export default defineProject({
   resolve: { conditions: ['source', ...defaultClientConditions] },
   ssr: { resolve: { conditions: ['source', ...defaultServerConditions] } },
-  test: { name: 'web' },
+  test: { name: 'web', include: ['test/**/*.test.ts'] },
 });

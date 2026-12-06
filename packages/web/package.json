@@ -12,12 +12,13 @@
   },
   "dependencies": {
     "@excalidraw/excalidraw": "^0.18.1",
+    "@logicboard/core": "workspace:*",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
-    "zustand": "^5.1.0",
-    "@logicboard/core": "workspace:*"
+    "zustand": "^5.1.0"
   },
   "devDependencies": {
+    "@types/node": "^22.20.7",
     "@types/react": "^18.3.32",
     "@types/react-dom": "^18.3.7",
     "@vitejs/plugin-react": "^6.3.1",

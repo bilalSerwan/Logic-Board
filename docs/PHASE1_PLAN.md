@@ -1,6 +1,6 @@
 # Phase 1 plan — Boards + canvas
 
-Status: **waiting for OK** · Covers FR-01, FR-02, FR-04 and FR-08 · Builds on [`PLAN.md`](./PLAN.md)
+Status: **done** (Dec 6, 2026). See "Outcome" at the end · Covers FR-01, FR-02, FR-04 and FR-08 · Builds on [`PLAN.md`](./PLAN.md)
 
 **Done when** (from BUILD_PROMPT §10):
 
@@ -154,3 +154,19 @@ pnpm lb --cwd examples/demo-repo
 ```
 
 Then: create, rename and archive a board, draw something, run `git diff` on `layout.json`, and edit `board.json` in your editor to watch the browser update.
+
+## Outcome
+
+All four acceptance criteria are covered by `pnpm test:e2e` (2 Playwright tests) plus 68 unit and integration tests.
+
+Found and fixed along the way:
+
+- **Lost drawings on board switch.** Closing a canvas flushed it while Excalidraw already reported an empty scene, which was saved as "delete everything". The canvas now sends only a pending edit, using the scene from its last change. Regression tests are in `packages/web/test/sync.test.ts`.
+- **Board created twice by the watcher.** A new board's folder appears before its `board.json`, and the watcher briefly treated that as a removal. The store now ignores folder events for boards it already knows.
+- **Missing static files got `index.html`.** The single-page fallback now applies only to paths without a file extension, so a missing font returns a real 404.
+- **Board ⋯ menu hidden from keyboard and screen readers.** It used `visibility: hidden`; it now fades in with opacity and shows on focus.
+
+Known limits, for Phase 2:
+
+- The static file list is read at server start, so rebuilding the web app needs a server restart. This only affects development.
+- `npx logicboard` needs the package published. Until then, use `pnpm lb` or `node packages/server/bin/logicboard.js`.
