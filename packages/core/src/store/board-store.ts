@@ -1,4 +1,4 @@
-import { mkdir, readdir } from 'node:fs/promises';
+import { mkdir, readdir, stat } from 'node:fs/promises';
 import { join, relative, sep } from 'node:path';
 import type { z } from 'zod';
 import { LogicBoardError, formatZodError } from '../errors.js';
@@ -257,7 +257,9 @@ export class BoardStore {
     const id = parts[0];
     if (!id) return;
     if (parts.length === 1) {
-      // The folder itself was added or removed.
+      // The folder itself was added or removed. Content changes arrive as file events.
+      const known = this.entries.has(id) || this.errors.has(id);
+      if (known && (await pathExists(absPath))) return;
       await this.loadBoard(id, 'disk');
       return;
     }
@@ -297,6 +299,8 @@ export class BoardStore {
     const hadEntry = this.entries.has(id) || this.errors.has(id);
 
     if (boardText === undefined) {
+      // While we create a board its folder exists before board.json does: not a removal.
+      if (source === 'disk' && this.entries.has(id) && (await pathExists(paths.dir))) return;
       // board.json is gone (folder deleted, or branch switched).
       this.entries.delete(id);
       this.errors.delete(id);
@@ -405,4 +409,11 @@ function parseValue<T extends z.ZodType>(schema: T, raw: unknown, label: string)
   const result = schema.safeParse(raw);
   if (!result.success) throw new LogicBoardError('INVALID', formatZodError(label, result.error));
   return result.data;
+}
+
+async function pathExists(path: string): Promise<boolean> {
+  return stat(path).then(
+    () => true,
+    () => false,
+  );
 }
