@@ -10,3 +10,4 @@ export * from './ops/ops.js';
 export * from './changeset/changeset.js';
 export * from './summary/board-summary.js';
 export * from './export/markdown.js';
+export * from './layout/metrics.js';

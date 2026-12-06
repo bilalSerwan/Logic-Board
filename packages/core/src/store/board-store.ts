@@ -11,6 +11,7 @@ import {
   type AssetFile,
   type BoardRefs,
   type FreeElement,
+  type Position,
 } from '../schema.js';
 import { toStableJson } from '../stable-json.js';
 import {
@@ -23,6 +24,8 @@ import { BoardOp, type BoardOpInput } from '../ops/inputs.js';
 import { applyOp, validateBoard, type OpResult } from '../ops/ops.js';
 import type { Author, ChangeSet, Op } from '../schema.js';
 import { boardPaths, hashText, readTextIfExists, workspacePaths, writeFileAtomic } from './fs.js';
+import { autoLayout, type AutoLayoutOptions } from '../layout/auto-layout.js';
+import { boardSizes } from '../layout/metrics.js';
 
 export interface BoardEntry {
   board: Board;
@@ -75,6 +78,8 @@ export interface StoreOptions {
   now?: () => Date;
   /** Auto-opened change sets end after this long without writes. Default 5 minutes. */
   autoEndMs?: number;
+  /** Lay out cards automatically after structural changes. Default true. */
+  autoLayout?: boolean;
 }
 
 export interface MetaPatch {
@@ -115,12 +120,15 @@ export class BoardStore {
   private readonly open = new Map<string, OpenChangeset>();
   /** Change-set files are rewritten on every AI write: keep writes to one file in order. */
   private readonly csWrites = new Map<string, Promise<void>>();
+  private readonly layoutJobs = new Map<string, Promise<void>>();
+  private readonly autoLayout: boolean;
 
   private constructor(root: string, opts: StoreOptions) {
     this.root = root;
     this.debounceMs = opts.debounceMs ?? 200;
     this.now = opts.now ?? (() => new Date());
     this.autoEndMs = opts.autoEndMs ?? 5 * 60_000;
+    this.autoLayout = opts.autoLayout ?? true;
   }
 
   /** Open a workspace. With `init: true`, creates `.logicboard/` if it does not exist. */
@@ -267,7 +275,12 @@ export class BoardStore {
    * Apply operations as one transaction: all of them apply and the result validates, or nothing
    * changes. AI writes are recorded in the board's open change set (opened automatically if needed).
    */
-  apply(id: string, author: Author, ops: BoardOpInput[], opts: { client?: string } = {}): ApplyResult {
+  async apply(
+    id: string,
+    author: Author,
+    ops: BoardOpInput[],
+    opts: { client?: string } = {},
+  ): Promise<ApplyResult> {
     const entry = this.get(id);
     const parsed = ops.map((op, i) => {
       const r = BoardOp.safeParse(op);
@@ -294,6 +307,7 @@ export class BoardStore {
     const changes = diffBoards(entry.board, next, now.toISOString());
     if (!changes.length) return { rev: entry.rev, results, changed: false, structural: false };
 
+    const prevBoard = entry.board;
     entry.board = next;
     let csId: string | undefined;
     if (author === 'ai') {
@@ -303,12 +317,19 @@ export class BoardStore {
       this.persistChangeset(open.cs);
       if (open.auto) this.scheduleAutoEnd(id, open);
     }
-    this.bump(id, entry, { board: true, layout: false });
+    const structural = changes.some((c: Op) => c.op !== 'update' || isRemoval(c));
+    if (this.autoLayout && (structural || sizesChanged(prevBoard, next) || this.missingPositions(entry))) {
+      // One snapshot with the new cards already in place.
+      this.markDirty(id, { board: true, layout: false });
+      await this.runLayout(id, {}, true);
+    } else {
+      this.bump(id, entry, { board: true, layout: false });
+    }
     return {
-      rev: entry.rev,
+      rev: this.get(id).rev,
       results,
       changed: true,
-      structural: changes.some((c: Op) => c.target !== 'note' && (c.op !== 'update' || isRemoval(c))),
+      structural,
       ...(csId ? { changesetId: csId } : {}),
     };
   }
@@ -402,6 +423,68 @@ export class BoardStore {
     });
   }
 
+  /** The Re-layout button: lay out unpinned cards again (or every card with unpinAll). */
+  async relayout(id: string, opts: AutoLayoutOptions = {}): Promise<number> {
+    this.get(id);
+    await this.runLayout(id, opts, false);
+    return this.get(id).rev;
+  }
+
+  /** A person dragged a card or note: save where it is and pin it (or unpin it). */
+  setPosition(id: string, itemId: string, pos: { x: number; y: number }, pinned = true): number {
+    const entry = this.get(id);
+    const exists =
+      entry.board.cards.some((c) => c.id === itemId) || entry.board.notes.some((n) => n.id === itemId);
+    if (!exists)
+      throw new LogicBoardError('NOT_FOUND', `"${itemId}" is not a card or note on board "${id}".`);
+    const prev = entry.layout.positions[itemId];
+    const next = { ...prev, x: Math.round(pos.x), y: Math.round(pos.y), pinned };
+    entry.layout = { ...entry.layout, positions: { ...entry.layout.positions, [itemId]: next } };
+    this.bump(id, entry, { board: false, layout: true });
+    return entry.rev;
+  }
+
+  private missingPositions(entry: BoardEntry): boolean {
+    const p = entry.layout.positions;
+    return entry.board.cards.some((c) => !p[c.id]) || entry.board.notes.some((n) => !p[n.id]);
+  }
+
+  /**
+   * Lay out a board. Runs one at a time per board, always on the board as it is when the run
+   * starts. Positions a person changed meanwhile (pins) win over the result.
+   */
+  private runLayout(id: string, opts: AutoLayoutOptions, alwaysBump: boolean): Promise<void> {
+    const job = (this.layoutJobs.get(id) ?? Promise.resolve()).then(async () => {
+      const entry = this.entries.get(id);
+      if (!entry) return;
+      let positions: Record<string, Position> | undefined;
+      try {
+        positions = await autoLayout(entry.board, entry.layout, opts);
+      } catch (err) {
+        this.emit({ type: 'error', boardId: id, message: `Auto-layout failed: ${String(err)}` });
+      }
+      const current = this.entries.get(id);
+      if (!current) return;
+      if (positions) {
+        if (!opts.unpinAll) {
+          for (const [key, p] of Object.entries(current.layout.positions))
+            if (p.pinned && positions[key]) positions[key] = p;
+        }
+        if (JSON.stringify(positions) !== JSON.stringify(current.layout.positions)) {
+          current.layout = { ...current.layout, positions };
+          this.bump(id, current, { board: false, layout: true });
+          return;
+        }
+      }
+      if (alwaysBump) this.bump(id, current, { board: false, layout: false });
+    });
+    this.layoutJobs.set(id, job);
+    void job.finally(() => {
+      if (this.layoutJobs.get(id) === job) this.layoutJobs.delete(id);
+    });
+    return job;
+  }
+
   /** Save an image into the board's assets/ folder and return its layout entry. */
   async saveAsset(id: string, fileId: string, mimeType: string, bytes: Uint8Array): Promise<AssetFile> {
     this.get(id);
@@ -460,6 +543,7 @@ export class BoardStore {
 
   /** Write pending changes now (one board, or all). */
   async flush(id?: string): Promise<void> {
+    await Promise.all(id ? [this.layoutJobs.get(id)] : [...this.layoutJobs.values()]);
     const ids = id ? [id] : [...this.dirty.keys()];
     await Promise.all(ids.map((boardId) => this.persist(boardId)));
     await Promise.all([...this.inflight]);
@@ -511,6 +595,8 @@ export class BoardStore {
       if (layoutText !== undefined) this.knownHash.set(paths.layout, hashText(layoutText));
       const hadError = this.errors.delete(id);
 
+      if (this.autoLayout && this.missingPositions({ board, layout, rev }))
+        void this.runLayout(id, {}, false);
       if (source === 'disk') {
         this.emit({ type: 'board', boardId: id, rev, source: 'disk' });
         if (!prev || hadError || prev.board.title !== board.title || prev.board.archived !== board.archived) {
@@ -603,4 +689,14 @@ async function pathExists(path: string): Promise<boolean> {
 /** An update that marks something removed counts as structural (its arrow and box change). */
 function isRemoval(op: Op): boolean {
   return op.op === 'update' && (op.after as { status?: string } | undefined)?.status === 'removed';
+}
+
+/** A card grew or shrank (e.g. a field was added), so the cards below it must move. */
+function sizesChanged(a: Board, b: Board): boolean {
+  const before = boardSizes(a);
+  for (const [id, size] of boardSizes(b)) {
+    const prev = before.get(id);
+    if (prev && prev.h !== size.h) return true;
+  }
+  return false;
 }
