@@ -1,6 +1,17 @@
 # LogicBoard — Engineering plan (Step 0 draft)
 
-Status: **draft, waiting for OK** · Companion to [`DESIGN.md`](./DESIGN.md) · Requirements: [`BRD.md`](./BRD.md), [`BUILD_PROMPT.md`](./BUILD_PROMPT.md)
+Status: **approved Dec 6, 2026** (defaults accepted for all Step 0 questions; see §0) · Companion to [`DESIGN.md`](./DESIGN.md) · Requirements: [`BRD.md`](./BRD.md), [`BUILD_PROMPT.md`](./BUILD_PROMPT.md)
+
+## 0. Decisions from Step 0 review
+
+1. `layout.json` stores positions and free drawings. A `.excalidraw` file is produced only on export.
+2. Screen elements are `{name, description?, status?}` objects. MCP tools also accept plain strings.
+3. There is no new `writes` link type: `uses` covers both function → contract and function → state.
+4. PNG/SVG export goes through an open browser tab first; headless Playwright is an optional, lazily loaded fallback.
+5. Cards marked `removed` are deleted on **Mark all reviewed**.
+6. Human edits are saved but get no NEW/CHANGED badges. Only change sets authored by the AI get badges.
+7. Contract cards cover HTTP endpoints only for now.
+8. The repo stays local for now (no GitHub remote).
 
 ## 1. Key architecture decisions
 
@@ -30,7 +41,7 @@ export const LinkId = z.string().regex(/^l\d+$/);
 /** "c1" or "c1.homeTitle" / "s1.subtitleLabel" — split on the FIRST dot. */
 export const Ref = z.string().regex(/^(c|s|r|f|st|d|n)\d+(\..+)?$/, 'ref like "c1" or "c1.fieldName"');
 export const SubName = z.string().min(1).max(80).regex(/^\S+$/, 'no spaces');
-export const IsoDateTime = z.string().datetime({ offset: true });
+export const IsoDateTime = z.iso.datetime({ offset: true }); // Zod 4 syntax
 export const IsoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 
 export const Status = z.enum(['new', 'changed', 'removed', 'unchanged']);
@@ -106,6 +117,7 @@ export const Layout = z.object({
   schemaVersion: z.literal(SCHEMA_VERSION),
   positions: z.record(z.string() /* CardId | NoteId */, Position),
   free: z.array(z.record(z.string(), z.unknown())), // raw Excalidraw elements; checked loosely (id + type required at runtime)
+  files: z.record(z.string() /* Excalidraw fileId */, z.object({ mimeType: z.string(), path: z.string() /* assets/… */ })).default({}),
 });
 
 // ---- change sets ------------------------------------------------------------
