@@ -1,4 +1,4 @@
-# Known issues and follow-ups (updated after Phase 4, Dec 7, 2026)
+# Known issues and follow-ups (updated after Phase 5, Dec 7, 2026)
 
 You asked me to log issues for the end instead of stopping. None of these block the MVP. In rough order of importance:
 
@@ -30,3 +30,14 @@ You asked me to log issues for the end instead of stopping. None of these block 
 15. **"Moved" is looked for nearby only:** the same folder and the files changed on the branch. A function moved to a far folder in an old commit is reported missing, and `sync_from_code` then lists the new exports to pick from.
 16. **Contract ↔ type matching is a heuristic:** by name (`HomeResponse` ↔ `GET /home`) or by at least two shared fields. Unusual names may not match; the agent can still update the contract itself.
 17. **In auto mode, Claude Code checks each MCP call** with a service that sometimes does not answer. Allowing `mcp__logicboard` in `.claude/settings.json` avoids it (now in the README).
+
+## Team mode (Phase 5)
+
+18. **The token travels over plain HTTP.** On a shared network anyone who can sniff traffic can read it. Keep the server on a trusted network or VPN, or put a TLS reverse proxy (Caddy, nginx) in front. LogicBoard does not do TLS itself.
+19. **One shared token, no accounts or read-only access.** Changing the token means restarting the server; people then open the new link. Names on cursors are self-chosen, not verified. Change sets made in the browser are recorded as "human", not per person.
+20. **Free drawings are last-write-wins** when two people draw at the same moment on the same board (cards are safe: they merge per op). Yjs was not added; tell me if you see lost strokes.
+21. **No auto-commit** of board files on the team server. Someone has to commit `.logicboard/` changes.
+22. **Templates are a fixed list** (blank, api-screen, bug, refactor). Custom templates from a repo folder would be a small follow-up.
+23. **Search is substring only** (no fuzzy match, no ranking beyond "card name first"), and it searches archived boards too.
+24. **RTL (Arabic, Kurdish)** is not done yet (FR-26), as decided.
+

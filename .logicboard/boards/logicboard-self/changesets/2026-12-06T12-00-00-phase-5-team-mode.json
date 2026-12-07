@@ -1,7 +1,7 @@
 {
-  "id": "2026-12-06T12-00-00-phase-4-code-awareness",
+  "id": "2026-12-06T12-00-00-phase-5-team-mode",
   "boardId": "logicboard-self",
-  "title": "Phase 4: code awareness",
+  "title": "Phase 5: team mode",
   "author": "ai",
   "client": "claude-code",
   "startedAt": "2026-12-06T12:00:00.000Z",
@@ -32,7 +32,7 @@
             "nullable": true
           }
         ],
-        "description": "MCP Streamable HTTP: 19 tools, one session per agent. `logicboard mcp` bridges stdio here."
+        "description": "MCP Streamable HTTP: 21 tools (sync_from_code, update_card new), one session per agent. `logicboard mcp` bridges stdio here."
       },
       "after": {
         "id": "c2",
@@ -55,9 +55,15 @@
             "name": "params",
             "type": "object",
             "nullable": true
+          },
+          {
+            "name": "authorization",
+            "type": "Bearer",
+            "nullable": true,
+            "status": "new"
           }
         ],
-        "description": "MCP Streamable HTTP: 21 tools (sync_from_code, update_card new), one session per agent. `logicboard mcp` bridges stdio here."
+        "description": "MCP Streamable HTTP: 22 tools (search new, create_board templates), one session per agent. In team mode remote agents send the token."
       },
       "at": "2026-12-06T12:00:00.000Z"
     },
@@ -99,6 +105,11 @@
           {
             "name": "exportRequest",
             "type": "png | svg | excalidraw",
+            "nullable": false
+          },
+          {
+            "name": "codeStatus",
+            "type": "CodeStatus",
             "nullable": false
           }
         ],
@@ -144,11 +155,71 @@
           {
             "name": "codeStatus",
             "type": "CodeStatus",
+            "nullable": false
+          },
+          {
+            "name": "presence",
+            "type": "Peer[]",
             "nullable": false,
             "status": "new"
           }
         ],
         "description": "WebSocket: live snapshots out, inspector edits and drags in."
+      },
+      "at": "2026-12-06T12:00:00.000Z"
+    },
+    {
+      "op": "update",
+      "target": "card",
+      "id": "st2",
+      "before": {
+        "id": "st2",
+        "type": "state",
+        "name": "useApp",
+        "keys": [
+          {
+            "name": "current",
+            "type": "BoardSnapshot?"
+          },
+          {
+            "name": "selection",
+            "type": "string?"
+          },
+          {
+            "name": "inspectorOpen",
+            "type": "boolean"
+          }
+        ]
+      },
+      "after": {
+        "id": "st2",
+        "status": "changed",
+        "type": "state",
+        "name": "useApp",
+        "keys": [
+          {
+            "name": "current",
+            "type": "BoardSnapshot?"
+          },
+          {
+            "name": "selection",
+            "type": "string?"
+          },
+          {
+            "name": "inspectorOpen",
+            "type": "boolean"
+          },
+          {
+            "name": "peers",
+            "type": "Peer[]",
+            "status": "new"
+          },
+          {
+            "name": "myName",
+            "type": "string",
+            "status": "new"
+          }
+        ]
       },
       "at": "2026-12-06T12:00:00.000Z"
     },
@@ -184,6 +255,9 @@
           },
           {
             "name": "exportMenu"
+          },
+          {
+            "name": "codeSection"
           }
         ]
       },
@@ -218,7 +292,18 @@
             "name": "exportMenu"
           },
           {
-            "name": "codeSection",
+            "name": "codeSection"
+          },
+          {
+            "name": "people",
+            "status": "new"
+          },
+          {
+            "name": "searchResults",
+            "status": "new"
+          },
+          {
+            "name": "templatePicker",
             "status": "new"
           }
         ]
@@ -228,58 +313,86 @@
     {
       "op": "add",
       "target": "card",
-      "id": "f9",
+      "id": "c4",
       "after": {
-        "id": "f9",
+        "id": "c4",
         "status": "new",
-        "type": "function",
-        "name": "declarationLine",
-        "file": "packages/core/src/code/symbols.ts",
-        "symbol": "declarationLine",
-        "description": "Line patterns for TS/JS, Dart, Kotlin, Swift, Python: where a symbol is declared."
+        "type": "contract",
+        "method": "GET",
+        "endpoint": "/api/search",
+        "fields": [
+          {
+            "name": "q",
+            "type": "string",
+            "nullable": false,
+            "status": "new"
+          },
+          {
+            "name": "hits",
+            "type": "SearchHit[]",
+            "nullable": false,
+            "status": "new"
+          }
+        ],
+        "description": "Cards, rows and notes on every board that contain q."
       },
       "at": "2026-12-06T12:00:00.000Z"
     },
     {
       "op": "add",
       "target": "card",
-      "id": "f10",
+      "id": "f12",
       "after": {
-        "id": "f10",
+        "id": "f12",
         "status": "new",
         "type": "function",
-        "name": "CodeIndex",
-        "file": "packages/server/src/code.ts",
-        "symbol": "CodeIndex",
-        "description": "Re-checks Function cards when cards or their folders change; sends code:status."
+        "name": "registerAuth",
+        "file": "packages/server/src/auth.ts",
+        "symbol": "registerAuth",
+        "description": "Team token on every page, API call, WebSocket and MCP request; ?token= link sets a cookie."
       },
       "at": "2026-12-06T12:00:00.000Z"
     },
     {
       "op": "add",
       "target": "card",
-      "id": "f11",
+      "id": "f13",
       "after": {
-        "id": "f11",
+        "id": "f13",
         "status": "new",
         "type": "function",
-        "name": "syncFromCode",
-        "file": "packages/server/src/sync.ts",
-        "symbol": "syncFromCode",
-        "description": "Changed files (git) → proposals: card fixes, renames, new exports, contract fields."
+        "name": "searchBoards",
+        "file": "packages/core/src/search.ts",
+        "symbol": "searchBoards",
+        "description": "In-memory substring search over every board; card names first."
       },
       "at": "2026-12-06T12:00:00.000Z"
     },
     {
       "op": "add",
       "target": "card",
-      "id": "r4",
+      "id": "f14",
       "after": {
-        "id": "r4",
+        "id": "f14",
+        "status": "new",
+        "type": "function",
+        "name": "People",
+        "file": "packages/web/src/panels/TopBar.tsx",
+        "symbol": "People",
+        "description": "Avatars of everyone on the board; click your own to set your name."
+      },
+      "at": "2026-12-06T12:00:00.000Z"
+    },
+    {
+      "op": "add",
+      "target": "card",
+      "id": "r5",
+      "after": {
+        "id": "r5",
         "status": "new",
         "type": "rule",
-        "text": "sync_from_code only proposes; the agent applies inside its change set",
-        "condition": "readOnlyHint: true",
+        "text": "Listening beyond this machine needs a team token",
+        "condition": "!isLoopback(host) && !token → refuse to start",
         "affects": []
       },
       "at": "2026-12-06T12:00:00.000Z"
@@ -287,13 +400,13 @@
     {
       "op": "add",
       "target": "card",
-      "id": "d4",
+      "id": "d5",
       "after": {
-        "id": "d4",
+        "id": "d5",
         "status": "new",
         "type": "decision",
-        "text": "Scan code with line patterns, not parsers",
-        "reason": "No language toolchains as dependencies; finding declarations in 5 languages is enough to keep cards true.",
+        "text": "One shared token per team, no accounts",
+        "reason": "Self-hosted and small teams: a link to share is enough; accounts and roles can come later.",
         "date": "2026-12-06",
         "by": "ai"
       },
@@ -302,11 +415,11 @@
     {
       "op": "add",
       "target": "link",
-      "id": "l20",
+      "id": "l24",
       "after": {
-        "id": "l20",
-        "from": "c3.codeStatus",
-        "to": "s1.codeSection",
+        "id": "l24",
+        "from": "c3.presence",
+        "to": "s1.people",
         "type": "displays",
         "status": "new"
       },
@@ -315,11 +428,24 @@
     {
       "op": "add",
       "target": "link",
-      "id": "l21",
+      "id": "l25",
       "after": {
-        "id": "l21",
-        "from": "s1.codeSection",
-        "to": "f6",
+        "id": "l25",
+        "from": "c4.hits",
+        "to": "s1.searchResults",
+        "type": "displays",
+        "status": "new"
+      },
+      "at": "2026-12-06T12:00:00.000Z"
+    },
+    {
+      "op": "add",
+      "target": "link",
+      "id": "l26",
+      "after": {
+        "id": "l26",
+        "from": "s1.people",
+        "to": "f14",
         "type": "calls",
         "status": "new"
       },
@@ -328,11 +454,24 @@
     {
       "op": "add",
       "target": "link",
-      "id": "l22",
+      "id": "l27",
       "after": {
-        "id": "l22",
-        "from": "f10",
-        "to": "st1",
+        "id": "l27",
+        "from": "s1.searchResults",
+        "to": "f13",
+        "type": "calls",
+        "status": "new"
+      },
+      "at": "2026-12-06T12:00:00.000Z"
+    },
+    {
+      "op": "add",
+      "target": "link",
+      "id": "l28",
+      "after": {
+        "id": "l28",
+        "from": "f14",
+        "to": "st2",
         "type": "uses",
         "status": "new"
       },
@@ -341,11 +480,24 @@
     {
       "op": "add",
       "target": "link",
-      "id": "l23",
+      "id": "l29",
       "after": {
-        "id": "l23",
-        "from": "f11",
-        "to": "st1",
+        "id": "l29",
+        "from": "f13",
+        "to": "c4",
+        "type": "uses",
+        "status": "new"
+      },
+      "at": "2026-12-06T12:00:00.000Z"
+    },
+    {
+      "op": "add",
+      "target": "link",
+      "id": "l30",
+      "after": {
+        "id": "l30",
+        "from": "f12",
+        "to": "c2",
         "type": "uses",
         "status": "new"
       },

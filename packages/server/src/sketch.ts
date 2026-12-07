@@ -224,7 +224,7 @@ export function selfBoardSketch(): FreeElement[] {
     -300,
     760,
     170,
-    'Phase 1 ✓ boards, free drawing → layout.json, live reload from disk\nPhase 2 ✓ typed cards, links, lanes, inspector, 19 MCP tools\nPhase 3 ✓ review mode, field diff, export PNG / SVG / .excalidraw / MD\nPhase 4 ✓ code awareness: symbol warnings, sync_from_code, update_card\nNext (plan in docs/): Phase 5 team mode',
+    'Phase 1 ✓ boards, free drawing → layout.json, live reload from disk\nPhase 2 ✓ typed cards, links, lanes, inspector, 19 MCP tools\nPhase 3 ✓ review mode, field diff, export PNG / SVG / .excalidraw / MD\nPhase 4 ✓ code awareness: symbol warnings, sync_from_code, update_card\nPhase 5 ✓ team mode: token, live cursors, templates, search, Jira links',
     { fill: '#fff7ae', stroke: '#a89a2e', fontSize: 18, align: 'left' },
   );
   return s.build();

@@ -4,7 +4,7 @@ This repo uses **LogicBoard**: a local whiteboard with one board per feature, st
 
 ## Rules for every coding agent
 
-1. Before working on a feature, call `list_boards`, then `get_board` (summary). If no board exists for the feature, create one with `create_board`.
+1. Before working on a feature, call `list_boards`, then `get_board` (summary). If no board exists for the feature, create one with `create_board` (a `template` such as `bug` or `api-screen` gives a skeleton to fill in). Use `search` to find whether an endpoint, field or function is already on a board before adding it.
 2. Call `get_open_notes` and address the notes assigned to `ai` (finish with `answer_note`).
 3. Wrap your task in `begin_changeset` / `end_changeset`.
 4. Whenever you add or change an API field, screen element, rule, function or store, update the board with the `upsert_*` tools and `link` them.

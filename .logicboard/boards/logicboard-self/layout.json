@@ -12,168 +12,210 @@
       "x": 0,
       "y": 258,
       "w": 260,
-      "h": 292,
+      "h": 320,
+      "pinned": false
+    },
+    "c4": {
+      "x": 0,
+      "y": 618,
+      "w": 260,
+      "h": 152,
       "pinned": false
     },
     "st2": {
       "x": 0,
-      "y": 920,
+      "y": 1099,
       "w": 260,
-      "h": 154,
-      "pinned": false
-    },
-    "st1": {
-      "x": 0,
-      "y": 3032,
-      "w": 260,
-      "h": 154,
+      "h": 210,
       "pinned": false
     },
     "c2": {
       "x": 0,
-      "y": 3413,
+      "y": 1568,
       "w": 260,
-      "h": 180,
+      "h": 208,
+      "pinned": false
+    },
+    "st1": {
+      "x": 0,
+      "y": 2180,
+      "w": 260,
+      "h": 154,
       "pinned": false
     },
     "f5": {
       "x": 380,
-      "y": 540,
+      "y": 735,
+      "w": 260,
+      "h": 116,
+      "pinned": false
+    },
+    "f8": {
+      "x": 380,
+      "y": 891,
       "w": 260,
       "h": 116,
       "pinned": false
     },
     "r2": {
       "x": 380,
-      "y": 696,
+      "y": 1047,
       "w": 260,
       "h": 114,
       "pinned": false
     },
-    "f8": {
-      "x": 380,
-      "y": 850,
-      "w": 260,
-      "h": 116,
-      "pinned": false
-    },
     "r3": {
       "x": 380,
-      "y": 1006,
+      "y": 1201,
       "w": 260,
       "h": 174,
       "pinned": false
     },
     "f6": {
       "x": 380,
-      "y": 1220,
+      "y": 1415,
       "w": 260,
       "h": 98,
+      "pinned": false
+    },
+    "f13": {
+      "x": 380,
+      "y": 1553,
+      "w": 260,
+      "h": 116,
       "pinned": false
     },
     "f7": {
       "x": 380,
-      "y": 1358,
+      "y": 1709,
       "w": 260,
       "h": 116,
       "pinned": false
     },
-    "f11": {
+    "f14": {
       "x": 380,
-      "y": 2651,
+      "y": 1865,
       "w": 260,
       "h": 116,
       "pinned": false
     },
-    "f2": {
+    "f12": {
       "x": 380,
-      "y": 2807,
-      "w": 260,
-      "h": 116,
-      "pinned": false
-    },
-    "f4": {
-      "x": 380,
-      "y": 2963,
-      "w": 260,
-      "h": 98,
-      "pinned": false
-    },
-    "f10": {
-      "x": 380,
-      "y": 3101,
-      "w": 260,
-      "h": 116,
-      "pinned": false
-    },
-    "f1": {
-      "x": 380,
-      "y": 3257,
+      "y": 2021,
       "w": 260,
       "h": 116,
       "pinned": false
     },
     "f3": {
       "x": 380,
-      "y": 3413,
+      "y": 2177,
       "w": 260,
       "h": 98,
       "pinned": false
     },
+    "f2": {
+      "x": 380,
+      "y": 2315,
+      "w": 260,
+      "h": 116,
+      "pinned": false
+    },
+    "f10": {
+      "x": 380,
+      "y": 2471,
+      "w": 260,
+      "h": 116,
+      "pinned": false
+    },
+    "f4": {
+      "x": 380,
+      "y": 2627,
+      "w": 260,
+      "h": 98,
+      "pinned": false
+    },
+    "f1": {
+      "x": 380,
+      "y": 2765,
+      "w": 260,
+      "h": 116,
+      "pinned": false
+    },
+    "f11": {
+      "x": 380,
+      "y": 2921,
+      "w": 260,
+      "h": 116,
+      "pinned": false
+    },
     "r1": {
       "x": 380,
-      "y": 3551,
+      "y": 3077,
       "w": 260,
       "h": 154,
       "pinned": false
     },
     "d1": {
       "x": 380,
-      "y": 3745,
+      "y": 3271,
       "w": 260,
       "h": 192,
       "pinned": false
     },
     "d2": {
       "x": 380,
-      "y": 3977,
+      "y": 3503,
       "w": 260,
       "h": 152,
       "pinned": false
     },
     "d3": {
       "x": 380,
-      "y": 4169,
+      "y": 3695,
       "w": 260,
       "h": 172,
       "pinned": false
     },
     "f9": {
       "x": 380,
-      "y": 4381,
+      "y": 3907,
       "w": 260,
       "h": 116,
       "pinned": false
     },
     "r4": {
       "x": 380,
-      "y": 4537,
+      "y": 4063,
       "w": 260,
       "h": 156,
       "pinned": false
     },
     "d4": {
       "x": 380,
-      "y": 4733,
+      "y": 4259,
       "w": 260,
       "h": 190,
       "pinned": false
     },
+    "r5": {
+      "x": 380,
+      "y": 4489,
+      "w": 260,
+      "h": 154,
+      "pinned": false
+    },
+    "d5": {
+      "x": 380,
+      "y": 4683,
+      "w": 260,
+      "h": 172,
+      "pinned": false
+    },
     "s1": {
       "x": 760,
-      "y": 160,
+      "y": 208,
       "w": 200,
-      "h": 434,
+      "h": 448,
       "pinned": false
     },
     "n1": {
@@ -204,11 +246,11 @@
       "frameId": null,
       "roundness": null,
       "seed": 1722311501,
-      "version": 1,
-      "versionNonce": 196594408,
+      "version": 2,
+      "versionNonce": 519274143,
       "isDeleted": false,
-      "boundElements": null,
-      "updated": 1765047600000,
+      "boundElements": [],
+      "updated": 1796642911098,
       "link": null,
       "locked": false,
       "text": "LogicBoard (self): what is built",
@@ -220,7 +262,7 @@
       "textAlign": "left",
       "verticalAlign": "top",
       "containerId": null,
-      "index": "a0"
+      "index": "b4U"
     },
     {
       "id": "self-2",
@@ -241,11 +283,11 @@
       "frameId": null,
       "roundness": null,
       "seed": 1671978644,
-      "version": 1,
-      "versionNonce": 287687077,
+      "version": 2,
+      "versionNonce": 453017297,
       "isDeleted": false,
-      "boundElements": null,
-      "updated": 1765047600000,
+      "boundElements": [],
+      "updated": 1796642911098,
       "link": null,
       "locked": false,
       "text": "The cards below describe LogicBoard itself, written through the same operations as the MCP tools.",
@@ -257,7 +299,7 @@
       "textAlign": "left",
       "verticalAlign": "top",
       "containerId": null,
-      "index": "a1"
+      "index": "b4V"
     },
     {
       "id": "self-3",
@@ -280,8 +322,8 @@
         "type": 3
       },
       "seed": 1688756263,
-      "version": 1,
-      "versionNonce": 1453196014,
+      "version": 2,
+      "versionNonce": 1919439551,
       "isDeleted": false,
       "boundElements": [
         {
@@ -289,17 +331,17 @@
           "id": "self-4"
         }
       ],
-      "updated": 1765047600000,
+      "updated": 1796642911098,
       "link": null,
       "locked": false,
-      "index": "a2"
+      "index": "b4W"
     },
     {
       "id": "self-4",
       "type": "text",
-      "x": 34,
+      "x": 29,
       "y": -271,
-      "width": 693,
+      "width": 703,
       "height": 113,
       "angle": 0,
       "strokeColor": "#a89a2e",
@@ -313,15 +355,15 @@
       "frameId": null,
       "roundness": null,
       "seed": 1638423406,
-      "version": 1,
-      "versionNonce": 671446451,
+      "version": 2,
+      "versionNonce": 84573361,
       "isDeleted": false,
-      "boundElements": null,
-      "updated": 1765047600000,
+      "boundElements": [],
+      "updated": 1796642911098,
       "link": null,
       "locked": false,
-      "text": "Phase 1 ✓ boards, free drawing → layout.json, live reload from disk\nPhase 2 ✓ typed cards, links, lanes, inspector, 19 MCP tools\nPhase 3 ✓ review mode, field diff, export PNG / SVG / .excalidraw / MD\nPhase 4 ✓ code awareness: symbol warnings, sync_from_code, update_card\nNext (plan in docs/): Phase 5 team mode",
-      "originalText": "Phase 1 ✓ boards, free drawing → layout.json, live reload from disk\nPhase 2 ✓ typed cards, links, lanes, inspector, 19 MCP tools\nPhase 3 ✓ review mode, field diff, export PNG / SVG / .excalidraw / MD\nPhase 4 ✓ code awareness: symbol warnings, sync_from_code, update_card\nNext (plan in docs/): Phase 5 team mode",
+      "text": "Phase 1 ✓ boards, free drawing → layout.json, live reload from disk\nPhase 2 ✓ typed cards, links, lanes, inspector, 19 MCP tools\nPhase 3 ✓ review mode, field diff, export PNG / SVG / .excalidraw / MD\nPhase 4 ✓ code awareness: symbol warnings, sync_from_code, update_card\nPhase 5 ✓ team mode: token, live cursors, templates, search, Jira links",
+      "originalText": "Phase 1 ✓ boards, free drawing → layout.json, live reload from disk\nPhase 2 ✓ typed cards, links, lanes, inspector, 19 MCP tools\nPhase 3 ✓ review mode, field diff, export PNG / SVG / .excalidraw / MD\nPhase 4 ✓ code awareness: symbol warnings, sync_from_code, update_card\nPhase 5 ✓ team mode: token, live cursors, templates, search, Jira links",
       "fontSize": 18,
       "fontFamily": 5,
       "lineHeight": 1.25,
@@ -329,7 +371,7 @@
       "textAlign": "left",
       "verticalAlign": "middle",
       "containerId": "self-3",
-      "index": "a3"
+      "index": "b4X"
     }
   ],
   "files": {}

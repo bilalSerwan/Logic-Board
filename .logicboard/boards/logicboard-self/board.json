@@ -59,9 +59,15 @@
           "name": "params",
           "type": "object",
           "nullable": true
+        },
+        {
+          "name": "authorization",
+          "type": "Bearer",
+          "nullable": true,
+          "status": "new"
         }
       ],
-      "description": "MCP Streamable HTTP: 21 tools (sync_from_code, update_card new), one session per agent. `logicboard mcp` bridges stdio here."
+      "description": "MCP Streamable HTTP: 22 tools (search new, create_board templates), one session per agent. In team mode remote agents send the token."
     },
     {
       "id": "c3",
@@ -103,6 +109,11 @@
         {
           "name": "codeStatus",
           "type": "CodeStatus",
+          "nullable": false
+        },
+        {
+          "name": "presence",
+          "type": "Peer[]",
           "nullable": false,
           "status": "new"
         }
@@ -130,6 +141,7 @@
     },
     {
       "id": "st2",
+      "status": "changed",
       "type": "state",
       "name": "useApp",
       "keys": [
@@ -144,6 +156,16 @@
         {
           "name": "inspectorOpen",
           "type": "boolean"
+        },
+        {
+          "name": "peers",
+          "type": "Peer[]",
+          "status": "new"
+        },
+        {
+          "name": "myName",
+          "type": "string",
+          "status": "new"
         }
       ]
     },
@@ -226,7 +248,18 @@
           "name": "exportMenu"
         },
         {
-          "name": "codeSection",
+          "name": "codeSection"
+        },
+        {
+          "name": "people",
+          "status": "new"
+        },
+        {
+          "name": "searchResults",
+          "status": "new"
+        },
+        {
+          "name": "templatePicker",
           "status": "new"
         }
       ]
@@ -298,7 +331,6 @@
     },
     {
       "id": "f9",
-      "status": "new",
       "type": "function",
       "name": "declarationLine",
       "file": "packages/core/src/code/symbols.ts",
@@ -307,7 +339,6 @@
     },
     {
       "id": "f10",
-      "status": "new",
       "type": "function",
       "name": "CodeIndex",
       "file": "packages/server/src/code.ts",
@@ -316,7 +347,6 @@
     },
     {
       "id": "f11",
-      "status": "new",
       "type": "function",
       "name": "syncFromCode",
       "file": "packages/server/src/sync.ts",
@@ -325,7 +355,6 @@
     },
     {
       "id": "r4",
-      "status": "new",
       "type": "rule",
       "text": "sync_from_code only proposes; the agent applies inside its change set",
       "condition": "readOnlyHint: true",
@@ -333,10 +362,75 @@
     },
     {
       "id": "d4",
-      "status": "new",
       "type": "decision",
       "text": "Scan code with line patterns, not parsers",
       "reason": "No language toolchains as dependencies; finding declarations in 5 languages is enough to keep cards true.",
+      "date": "2026-12-06",
+      "by": "ai"
+    },
+    {
+      "id": "c4",
+      "status": "new",
+      "type": "contract",
+      "method": "GET",
+      "endpoint": "/api/search",
+      "fields": [
+        {
+          "name": "q",
+          "type": "string",
+          "nullable": false,
+          "status": "new"
+        },
+        {
+          "name": "hits",
+          "type": "SearchHit[]",
+          "nullable": false,
+          "status": "new"
+        }
+      ],
+      "description": "Cards, rows and notes on every board that contain q."
+    },
+    {
+      "id": "f12",
+      "status": "new",
+      "type": "function",
+      "name": "registerAuth",
+      "file": "packages/server/src/auth.ts",
+      "symbol": "registerAuth",
+      "description": "Team token on every page, API call, WebSocket and MCP request; ?token= link sets a cookie."
+    },
+    {
+      "id": "f13",
+      "status": "new",
+      "type": "function",
+      "name": "searchBoards",
+      "file": "packages/core/src/search.ts",
+      "symbol": "searchBoards",
+      "description": "In-memory substring search over every board; card names first."
+    },
+    {
+      "id": "f14",
+      "status": "new",
+      "type": "function",
+      "name": "People",
+      "file": "packages/web/src/panels/TopBar.tsx",
+      "symbol": "People",
+      "description": "Avatars of everyone on the board; click your own to set your name."
+    },
+    {
+      "id": "r5",
+      "status": "new",
+      "type": "rule",
+      "text": "Listening beyond this machine needs a team token",
+      "condition": "!isLoopback(host) && !token → refuse to start",
+      "affects": []
+    },
+    {
+      "id": "d5",
+      "status": "new",
+      "type": "decision",
+      "text": "One shared token per team, no accounts",
+      "reason": "Self-hosted and small teams: a link to share is enough; accounts and roles can come later.",
       "date": "2026-12-06",
       "by": "ai"
     }
@@ -460,27 +554,72 @@
       "id": "l20",
       "from": "c3.codeStatus",
       "to": "s1.codeSection",
-      "type": "displays",
-      "status": "new"
+      "type": "displays"
     },
     {
       "id": "l21",
       "from": "s1.codeSection",
       "to": "f6",
-      "type": "calls",
-      "status": "new"
+      "type": "calls"
     },
     {
       "id": "l22",
       "from": "f10",
       "to": "st1",
-      "type": "uses",
-      "status": "new"
+      "type": "uses"
     },
     {
       "id": "l23",
       "from": "f11",
       "to": "st1",
+      "type": "uses"
+    },
+    {
+      "id": "l24",
+      "from": "c3.presence",
+      "to": "s1.people",
+      "type": "displays",
+      "status": "new"
+    },
+    {
+      "id": "l25",
+      "from": "c4.hits",
+      "to": "s1.searchResults",
+      "type": "displays",
+      "status": "new"
+    },
+    {
+      "id": "l26",
+      "from": "s1.people",
+      "to": "f14",
+      "type": "calls",
+      "status": "new"
+    },
+    {
+      "id": "l27",
+      "from": "s1.searchResults",
+      "to": "f13",
+      "type": "calls",
+      "status": "new"
+    },
+    {
+      "id": "l28",
+      "from": "f14",
+      "to": "st2",
+      "type": "uses",
+      "status": "new"
+    },
+    {
+      "id": "l29",
+      "from": "f13",
+      "to": "c4",
+      "type": "uses",
+      "status": "new"
+    },
+    {
+      "id": "l30",
+      "from": "f12",
+      "to": "c2",
       "type": "uses",
       "status": "new"
     }
@@ -495,13 +634,13 @@
     }
   ],
   "seq": {
-    "c": 3,
+    "c": 4,
     "st": 2,
-    "f": 11,
+    "f": 14,
     "s": 1,
-    "r": 4,
-    "l": 23,
-    "d": 4,
+    "r": 5,
+    "l": 30,
+    "d": 5,
     "n": 1
   },
   "updatedAt": "2026-12-06T12:00:00.000Z"

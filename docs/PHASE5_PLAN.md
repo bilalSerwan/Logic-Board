@@ -1,6 +1,6 @@
-# Phase 5 plan: team mode (plan only)
+# Phase 5 plan: team mode
 
-Status: **not started**. Plan only, as the BUILD_PROMPT asks. BRD Phase 5: self-hosted team server, live cursors, Jira links, templates, cross-board search (FR-24, FR-25; NFR security and collaboration).
+Status: **done** (Dec 7, 2026). Commits: team server, presence and live cursors, templates, search and Jira links. BRD Phase 5: self-hosted team server, live cursors, Jira links, templates, cross-board search (FR-24, FR-25; NFR security and collaboration).
 
 ## Principles
 
@@ -36,8 +36,17 @@ Status: **not started**. Plan only, as the BUILD_PROMPT asks. BRD Phase 5: self-
 
 - `refs.jira` becomes a link (`jiraBaseUrl` in `config.json`). Read-only: no Jira API calls, no credentials.
 
-## Open questions for you
+## What was built, and the choices I made without asking
 
-1. Where does the team server run, and who keeps its clone current (CI job, or people pushing)?
-2. Is one token per team enough, or do you need read-only tokens for viewers?
-3. Arabic and Kurdish RTL (FR-26): Phase 5 or later?
+You said "go to phase 5", so I took these defaults instead of stopping. Each is easy to change.
+
+1. **Where the server runs** does not change the code: any machine with Node and a clone of the repo. Keeping the clone current (CI job or people pulling) is up to you; there is **no auto-commit**, so the team commits board changes like any other file.
+2. **One token per team**, no read-only tokens and no accounts. `--token auto` makes one; it is kept in `.logicboard/.runtime.json` (mode 600) so local `logicboard mcp` and `logicboard export` find it.
+3. **Arabic and Kurdish RTL (FR-26): later.** Not part of this phase.
+4. **Presence also shows your own other tabs** (each tab is one person on the board), also without team mode.
+5. **No Yjs.** Typed cards merge per op as before; free drawings stay last-write-wins.
+6. **Templates live in `packages/core/src/templates.ts`**, not in the seed samples: they must be valid for any board and have no Function cards (a placeholder file would show a code warning). Ops are applied as the person, so a new board has no NEW badges.
+7. **Search** is a plain case-insensitive substring match, labels first, at most 50 hits (20 in the sidebar).
+8. **Jira**: the chip links to `<jiraBaseUrl>/browse/<KEY>` only when the key looks like `ABC-123` and the URL is http(s).
+
+Follow-ups are in [`ISSUES.md`](ISSUES.md) (items 18–24).

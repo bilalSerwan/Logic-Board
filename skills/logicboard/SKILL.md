@@ -19,26 +19,27 @@ LogicBoard is a local whiteboard with **one board per feature**. Its cards are A
 
 ## Tools
 
-| Tool                                | Use it to                                                                           |
-| ----------------------------------- | ----------------------------------------------------------------------------------- |
-| `list_boards`                       | Find the board for the feature                                                      |
-| `get_board`                         | Read a board: `summary` (default, short), `json` (everything)                       |
-| `get_open_notes`                    | Get notes left for you (`assignee: ai`, not resolved)                               |
-| `create_board`                      | Start a board for a new feature (`title`, optional `refs` such as `jira`, `branch`) |
-| `begin_changeset` / `end_changeset` | Group your writes; the end returns the summary to show the person                   |
-| `upsert_contract`                   | Add or update an endpoint and its fields (matched by method + endpoint)             |
-| `upsert_screen`                     | Add or update a screen and its elements (matched by name)                           |
-| `upsert_rule`                       | Add or update a business rule; `affects` creates `decides` links                    |
-| `upsert_function`                   | Add or update a function, hook or component (matched by file + symbol)              |
-| `upsert_state`                      | Add or update a store and its keys (matched by name)                                |
-| `add_decision`                      | Record a choice and its reason                                                      |
-| `add_note` / `answer_note`          | Ask the person something / answer a note                                            |
-| `link` / `unlink`                   | Connect cards or rows; remove a link by id                                          |
-| `update_card`                       | Change a card's own properties, e.g. a Function card's `file`, `symbol` or `line`   |
-| `remove_card`                       | Remove a card (shown as removed until the person reviews it)                        |
-| `sync_from_code`                    | Compare the board with changed code; returns proposals, writes nothing              |
-| `export_board`                      | Write the board as Markdown, PNG, SVG or `.excalidraw` to `.logicboard/exports/`    |
-| `draw_raw`                          | Escape hatch: free Excalidraw shapes, only when no card type fits                   |
+| Tool                                | Use it to                                                                         |
+| ----------------------------------- | --------------------------------------------------------------------------------- |
+| `list_boards`                       | Find the board for the feature                                                    |
+| `get_board`                         | Read a board: `summary` (default, short), `json` (everything)                     |
+| `get_open_notes`                    | Get notes left for you (`assignee: ai`, not resolved)                             |
+| `search`                            | Find where an endpoint, field, screen, function, file, rule or note already lives |
+| `create_board`                      | Start a board (`title`, optional `refs`, `template`: api-screen, bug, refactor)   |
+| `begin_changeset` / `end_changeset` | Group your writes; the end returns the summary to show the person                 |
+| `upsert_contract`                   | Add or update an endpoint and its fields (matched by method + endpoint)           |
+| `upsert_screen`                     | Add or update a screen and its elements (matched by name)                         |
+| `upsert_rule`                       | Add or update a business rule; `affects` creates `decides` links                  |
+| `upsert_function`                   | Add or update a function, hook or component (matched by file + symbol)            |
+| `upsert_state`                      | Add or update a store and its keys (matched by name)                              |
+| `add_decision`                      | Record a choice and its reason                                                    |
+| `add_note` / `answer_note`          | Ask the person something / answer a note                                          |
+| `link` / `unlink`                   | Connect cards or rows; remove a link by id                                        |
+| `update_card`                       | Change a card's own properties, e.g. a Function card's `file`, `symbol` or `line` |
+| `remove_card`                       | Remove a card (shown as removed until the person reviews it)                      |
+| `sync_from_code`                    | Compare the board with changed code; returns proposals, writes nothing            |
+| `export_board`                      | Write the board as Markdown, PNG, SVG or `.excalidraw` to `.logicboard/exports/`  |
+| `draw_raw`                          | Escape hatch: free Excalidraw shapes, only when no card type fits                 |
 
 **Good to know**
 
