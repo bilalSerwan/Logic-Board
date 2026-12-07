@@ -12,7 +12,7 @@
       "x": 0,
       "y": 258,
       "w": 260,
-      "h": 264,
+      "h": 292,
       "pinned": false
     },
     "st2": {
@@ -22,121 +22,156 @@
       "h": 154,
       "pinned": false
     },
-    "c2": {
-      "x": 0,
-      "y": 1150,
-      "w": 260,
-      "h": 180,
-      "pinned": false
-    },
     "st1": {
       "x": 0,
-      "y": 1370,
+      "y": 3032,
       "w": 260,
       "h": 154,
       "pinned": false
     },
+    "c2": {
+      "x": 0,
+      "y": 3413,
+      "w": 260,
+      "h": 180,
+      "pinned": false
+    },
     "f5": {
       "x": 380,
-      "y": 457,
+      "y": 540,
       "w": 260,
       "h": 116,
       "pinned": false
     },
     "r2": {
       "x": 380,
-      "y": 613,
+      "y": 696,
       "w": 260,
       "h": 114,
       "pinned": false
     },
     "f8": {
       "x": 380,
-      "y": 767,
+      "y": 850,
       "w": 260,
       "h": 116,
       "pinned": false
     },
     "r3": {
       "x": 380,
-      "y": 923,
+      "y": 1006,
       "w": 260,
       "h": 174,
       "pinned": false
     },
     "f6": {
       "x": 380,
-      "y": 1137,
+      "y": 1220,
       "w": 260,
       "h": 98,
       "pinned": false
     },
     "f7": {
       "x": 380,
-      "y": 1275,
+      "y": 1358,
       "w": 260,
       "h": 116,
       "pinned": false
     },
-    "f3": {
+    "f11": {
       "x": 380,
-      "y": 1431,
+      "y": 2651,
       "w": 260,
-      "h": 98,
+      "h": 116,
       "pinned": false
     },
     "f2": {
       "x": 380,
-      "y": 1569,
+      "y": 2807,
       "w": 260,
       "h": 116,
       "pinned": false
     },
     "f4": {
       "x": 380,
-      "y": 1725,
+      "y": 2963,
       "w": 260,
       "h": 98,
       "pinned": false
     },
-    "f1": {
+    "f10": {
       "x": 380,
-      "y": 1863,
+      "y": 3101,
       "w": 260,
       "h": 116,
       "pinned": false
     },
+    "f1": {
+      "x": 380,
+      "y": 3257,
+      "w": 260,
+      "h": 116,
+      "pinned": false
+    },
+    "f3": {
+      "x": 380,
+      "y": 3413,
+      "w": 260,
+      "h": 98,
+      "pinned": false
+    },
     "r1": {
       "x": 380,
-      "y": 2019,
+      "y": 3551,
       "w": 260,
       "h": 154,
       "pinned": false
     },
     "d1": {
       "x": 380,
-      "y": 2213,
+      "y": 3745,
       "w": 260,
       "h": 192,
       "pinned": false
     },
     "d2": {
       "x": 380,
-      "y": 2445,
+      "y": 3977,
       "w": 260,
       "h": 152,
       "pinned": false
     },
     "d3": {
       "x": 380,
-      "y": 2637,
+      "y": 4169,
       "w": 260,
       "h": 172,
       "pinned": false
     },
+    "f9": {
+      "x": 380,
+      "y": 4381,
+      "w": 260,
+      "h": 116,
+      "pinned": false
+    },
+    "r4": {
+      "x": 380,
+      "y": 4537,
+      "w": 260,
+      "h": 156,
+      "pinned": false
+    },
+    "d4": {
+      "x": 380,
+      "y": 4733,
+      "w": 260,
+      "h": 190,
+      "pinned": false
+    },
     "s1": {
       "x": 760,
-      "y": 139,
+      "y": 160,
       "w": 200,
       "h": 434,
       "pinned": false
@@ -154,7 +189,7 @@
       "id": "self-1",
       "type": "text",
       "x": 0,
-      "y": -330,
+      "y": -380,
       "width": 493,
       "height": 35,
       "angle": 0,
@@ -191,7 +226,7 @@
       "id": "self-2",
       "type": "text",
       "x": 0,
-      "y": -286,
+      "y": -336,
       "width": 854,
       "height": 20,
       "angle": 0,
@@ -228,9 +263,9 @@
       "id": "self-3",
       "type": "rectangle",
       "x": 0,
-      "y": -270,
+      "y": -300,
       "width": 760,
-      "height": 140,
+      "height": 170,
       "angle": 0,
       "strokeColor": "#a89a2e",
       "backgroundColor": "#fff7ae",
@@ -263,9 +298,9 @@
       "id": "self-4",
       "type": "text",
       "x": 34,
-      "y": -245,
+      "y": -271,
       "width": 693,
-      "height": 90,
+      "height": 113,
       "angle": 0,
       "strokeColor": "#a89a2e",
       "backgroundColor": "transparent",
@@ -285,8 +320,8 @@
       "updated": 1765047600000,
       "link": null,
       "locked": false,
-      "text": "Phase 1 ✓ boards, free drawing → layout.json, live reload from disk\nPhase 2 ✓ typed cards, links, lanes, inspector, 19 MCP tools\nPhase 3 ✓ review mode, field diff, export PNG / SVG / .excalidraw / MD\nNext (plans in docs/): Phase 4 code awareness, Phase 5 team mode",
-      "originalText": "Phase 1 ✓ boards, free drawing → layout.json, live reload from disk\nPhase 2 ✓ typed cards, links, lanes, inspector, 19 MCP tools\nPhase 3 ✓ review mode, field diff, export PNG / SVG / .excalidraw / MD\nNext (plans in docs/): Phase 4 code awareness, Phase 5 team mode",
+      "text": "Phase 1 ✓ boards, free drawing → layout.json, live reload from disk\nPhase 2 ✓ typed cards, links, lanes, inspector, 19 MCP tools\nPhase 3 ✓ review mode, field diff, export PNG / SVG / .excalidraw / MD\nPhase 4 ✓ code awareness: symbol warnings, sync_from_code, update_card\nNext (plan in docs/): Phase 5 team mode",
+      "originalText": "Phase 1 ✓ boards, free drawing → layout.json, live reload from disk\nPhase 2 ✓ typed cards, links, lanes, inspector, 19 MCP tools\nPhase 3 ✓ review mode, field diff, export PNG / SVG / .excalidraw / MD\nPhase 4 ✓ code awareness: symbol warnings, sync_from_code, update_card\nNext (plan in docs/): Phase 5 team mode",
       "fontSize": 18,
       "fontFamily": 5,
       "lineHeight": 1.25,

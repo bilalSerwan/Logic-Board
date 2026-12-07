@@ -1,11 +1,66 @@
 {
-  "id": "2026-12-06T12-00-00-phase-3-review-mode-and-export",
+  "id": "2026-12-06T12-00-00-phase-4-code-awareness",
   "boardId": "logicboard-self",
-  "title": "Phase 3: review mode and export",
+  "title": "Phase 4: code awareness",
   "author": "ai",
   "client": "claude-code",
   "startedAt": "2026-12-06T12:00:00.000Z",
   "ops": [
+    {
+      "op": "update",
+      "target": "card",
+      "id": "c2",
+      "before": {
+        "id": "c2",
+        "type": "contract",
+        "method": "POST",
+        "endpoint": "/mcp",
+        "fields": [
+          {
+            "name": "jsonrpc",
+            "type": "\"2.0\"",
+            "nullable": false
+          },
+          {
+            "name": "method",
+            "type": "string",
+            "nullable": false
+          },
+          {
+            "name": "params",
+            "type": "object",
+            "nullable": true
+          }
+        ],
+        "description": "MCP Streamable HTTP: 19 tools, one session per agent. `logicboard mcp` bridges stdio here."
+      },
+      "after": {
+        "id": "c2",
+        "status": "changed",
+        "type": "contract",
+        "method": "POST",
+        "endpoint": "/mcp",
+        "fields": [
+          {
+            "name": "jsonrpc",
+            "type": "\"2.0\"",
+            "nullable": false
+          },
+          {
+            "name": "method",
+            "type": "string",
+            "nullable": false
+          },
+          {
+            "name": "params",
+            "type": "object",
+            "nullable": true
+          }
+        ],
+        "description": "MCP Streamable HTTP: 21 tools (sync_from_code, update_card new), one session per agent. `logicboard mcp` bridges stdio here."
+      },
+      "at": "2026-12-06T12:00:00.000Z"
+    },
     {
       "op": "update",
       "target": "card",
@@ -29,6 +84,21 @@
           {
             "name": "setPosition",
             "type": "Position",
+            "nullable": false
+          },
+          {
+            "name": "changesets",
+            "type": "ChangeSetInfo[]",
+            "nullable": false
+          },
+          {
+            "name": "accept",
+            "type": "ids",
+            "nullable": true
+          },
+          {
+            "name": "exportRequest",
+            "type": "png | svg | excalidraw",
             "nullable": false
           }
         ],
@@ -59,18 +129,21 @@
           {
             "name": "changesets",
             "type": "ChangeSetInfo[]",
-            "nullable": false,
-            "status": "new"
+            "nullable": false
           },
           {
             "name": "accept",
             "type": "ids",
-            "nullable": true,
-            "status": "new"
+            "nullable": true
           },
           {
             "name": "exportRequest",
             "type": "png | svg | excalidraw",
+            "nullable": false
+          },
+          {
+            "name": "codeStatus",
+            "type": "CodeStatus",
             "nullable": false,
             "status": "new"
           }
@@ -105,6 +178,12 @@
           },
           {
             "name": "reviewModeButton"
+          },
+          {
+            "name": "reviewBar"
+          },
+          {
+            "name": "exportMenu"
           }
         ]
       },
@@ -133,11 +212,13 @@
             "name": "reviewModeButton"
           },
           {
-            "name": "reviewBar",
-            "status": "new"
+            "name": "reviewBar"
           },
           {
-            "name": "exportMenu",
+            "name": "exportMenu"
+          },
+          {
+            "name": "codeSection",
             "status": "new"
           }
         ]
@@ -147,59 +228,72 @@
     {
       "op": "add",
       "target": "card",
-      "id": "f7",
+      "id": "f9",
       "after": {
-        "id": "f7",
+        "id": "f9",
         "status": "new",
         "type": "function",
-        "name": "ReviewBar",
-        "file": "packages/web/src/panels/ReviewBar.tsx",
-        "symbol": "ReviewBar",
-        "description": "Latest unreviewed change set, ‹ › through touched cards, Accept all."
+        "name": "declarationLine",
+        "file": "packages/core/src/code/symbols.ts",
+        "symbol": "declarationLine",
+        "description": "Line patterns for TS/JS, Dart, Kotlin, Swift, Python: where a symbol is declared."
       },
       "at": "2026-12-06T12:00:00.000Z"
     },
     {
       "op": "add",
       "target": "card",
-      "id": "f8",
+      "id": "f10",
       "after": {
-        "id": "f8",
+        "id": "f10",
         "status": "new",
         "type": "function",
-        "name": "renderBoardFile",
-        "file": "packages/web/src/canvas/exporter.ts",
-        "symbol": "renderBoardFile",
-        "description": "PNG / SVG / .excalidraw with Excalidraw's own exporters; answers export:request."
+        "name": "CodeIndex",
+        "file": "packages/server/src/code.ts",
+        "symbol": "CodeIndex",
+        "description": "Re-checks Function cards when cards or their folders change; sends code:status."
       },
       "at": "2026-12-06T12:00:00.000Z"
     },
     {
       "op": "add",
       "target": "card",
-      "id": "r3",
+      "id": "f11",
       "after": {
-        "id": "r3",
+        "id": "f11",
+        "status": "new",
+        "type": "function",
+        "name": "syncFromCode",
+        "file": "packages/server/src/sync.ts",
+        "symbol": "syncFromCode",
+        "description": "Changed files (git) → proposals: card fixes, renames, new exports, contract fields."
+      },
+      "at": "2026-12-06T12:00:00.000Z"
+    },
+    {
+      "op": "add",
+      "target": "card",
+      "id": "r4",
+      "after": {
+        "id": "r4",
         "status": "new",
         "type": "rule",
-        "text": "PNG and SVG exports need an open board tab; Markdown works anywhere",
-        "condition": "format !== 'md' && !tabOpen → UNAVAILABLE (503)",
-        "affects": [
-          "s1.exportMenu"
-        ]
+        "text": "sync_from_code only proposes; the agent applies inside its change set",
+        "condition": "readOnlyHint: true",
+        "affects": []
       },
       "at": "2026-12-06T12:00:00.000Z"
     },
     {
       "op": "add",
       "target": "card",
-      "id": "d3",
+      "id": "d4",
       "after": {
-        "id": "d3",
+        "id": "d4",
         "status": "new",
         "type": "decision",
-        "text": "The browser draws exports, not the server",
-        "reason": "One renderer, so files match the canvas; no headless browser dependency.",
+        "text": "Scan code with line patterns, not parsers",
+        "reason": "No language toolchains as dependencies; finding declarations in 5 languages is enough to keep cards true.",
         "date": "2026-12-06",
         "by": "ai"
       },
@@ -208,24 +302,11 @@
     {
       "op": "add",
       "target": "link",
-      "id": "l14",
+      "id": "l20",
       "after": {
-        "id": "l14",
-        "from": "r3",
-        "to": "s1.exportMenu",
-        "type": "decides",
-        "status": "new"
-      },
-      "at": "2026-12-06T12:00:00.000Z"
-    },
-    {
-      "op": "add",
-      "target": "link",
-      "id": "l15",
-      "after": {
-        "id": "l15",
-        "from": "c3.changesets",
-        "to": "s1.reviewBar",
+        "id": "l20",
+        "from": "c3.codeStatus",
+        "to": "s1.codeSection",
         "type": "displays",
         "status": "new"
       },
@@ -234,11 +315,11 @@
     {
       "op": "add",
       "target": "link",
-      "id": "l16",
+      "id": "l21",
       "after": {
-        "id": "l16",
-        "from": "s1.reviewBar",
-        "to": "f7",
+        "id": "l21",
+        "from": "s1.codeSection",
+        "to": "f6",
         "type": "calls",
         "status": "new"
       },
@@ -247,24 +328,11 @@
     {
       "op": "add",
       "target": "link",
-      "id": "l17",
+      "id": "l22",
       "after": {
-        "id": "l17",
-        "from": "s1.exportMenu",
-        "to": "f8",
-        "type": "calls",
-        "status": "new"
-      },
-      "at": "2026-12-06T12:00:00.000Z"
-    },
-    {
-      "op": "add",
-      "target": "link",
-      "id": "l18",
-      "after": {
-        "id": "l18",
-        "from": "f7",
-        "to": "st2",
+        "id": "l22",
+        "from": "f10",
+        "to": "st1",
         "type": "uses",
         "status": "new"
       },
@@ -273,33 +341,13 @@
     {
       "op": "add",
       "target": "link",
-      "id": "l19",
+      "id": "l23",
       "after": {
-        "id": "l19",
-        "from": "f8",
-        "to": "c3",
+        "id": "l23",
+        "from": "f11",
+        "to": "st1",
         "type": "uses",
         "status": "new"
-      },
-      "at": "2026-12-06T12:00:00.000Z"
-    },
-    {
-      "op": "update",
-      "target": "note",
-      "id": "n1",
-      "before": {
-        "id": "n1",
-        "text": "Phase 3 next: review mode (dim unchanged cards, change-set bar), field-level diff, export PNG/SVG/MD.",
-        "assignee": "ai",
-        "resolved": false
-      },
-      "after": {
-        "id": "n1",
-        "text": "Phase 3 next: review mode (dim unchanged cards, change-set bar), field-level diff, export PNG/SVG/MD.",
-        "assignee": "ai",
-        "resolved": true,
-        "answer": "Done in Phase 3. Turn on Review mode to see this change set.",
-        "status": "changed"
       },
       "at": "2026-12-06T12:00:00.000Z"
     }

@@ -34,8 +34,9 @@ test('the self board applies cleanly with every link resolved', async () => {
   const { board } = store.get(id);
   expect(validateBoard(board)).toEqual([]);
   expect(board.links.length).toBeGreaterThanOrEqual(12);
-  // The Phase 3 cards arrive as an AI change set, ready for review mode.
-  expect(board.cards.find((c) => c.type === 'function' && c.name === 'ReviewBar')?.status).toBe('new');
+  // The Phase 4 cards arrive as an AI change set, ready for review mode; Phase 3 is reviewed.
+  expect(board.cards.find((c) => c.type === 'function' && c.name === 'CodeIndex')?.status).toBe('new');
+  expect(board.cards.find((c) => c.type === 'function' && c.name === 'ReviewBar')?.status).toBeUndefined();
   expect(board.cards.find((c) => c.type === 'function' && c.name === 'Hub')?.status).toBeUndefined();
   expect(board.notes[0]).toMatchObject({ resolved: true });
 });

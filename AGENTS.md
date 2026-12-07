@@ -9,7 +9,8 @@ This repo uses **LogicBoard**: a local whiteboard with one board per feature, st
 3. Wrap your task in `begin_changeset` / `end_changeset`.
 4. Whenever you add or change an API field, screen element, rule, function or store, update the board with the `upsert_*` tools and `link` them.
 5. Record non-obvious choices with `add_decision`; put unknowns in `add_note` with `assignee: "human"` instead of guessing.
-6. End your reply with the `end_changeset` summary and: `Open LogicBoard → <board> → Review mode`.
+6. After changing code, call `sync_from_code` and apply the proposals that are right with `update_card` / `upsert_function` / `upsert_contract`.
+7. End your reply with the `end_changeset` summary and: `Open LogicBoard → <board> → Review mode`.
 
 Tool list, input shorthand and a worked example: [`skills/logicboard/SKILL.md`](skills/logicboard/SKILL.md).
 

@@ -40,6 +40,7 @@
     },
     {
       "id": "c2",
+      "status": "changed",
       "type": "contract",
       "method": "POST",
       "endpoint": "/mcp",
@@ -60,7 +61,7 @@
           "nullable": true
         }
       ],
-      "description": "MCP Streamable HTTP: 19 tools, one session per agent. `logicboard mcp` bridges stdio here."
+      "description": "MCP Streamable HTTP: 21 tools (sync_from_code, update_card new), one session per agent. `logicboard mcp` bridges stdio here."
     },
     {
       "id": "c3",
@@ -87,18 +88,21 @@
         {
           "name": "changesets",
           "type": "ChangeSetInfo[]",
-          "nullable": false,
-          "status": "new"
+          "nullable": false
         },
         {
           "name": "accept",
           "type": "ids",
-          "nullable": true,
-          "status": "new"
+          "nullable": true
         },
         {
           "name": "exportRequest",
           "type": "png | svg | excalidraw",
+          "nullable": false
+        },
+        {
+          "name": "codeStatus",
+          "type": "CodeStatus",
           "nullable": false,
           "status": "new"
         }
@@ -165,7 +169,7 @@
       "name": "createMcpServer",
       "file": "packages/server/src/mcp/tools.ts",
       "symbol": "createMcpServer",
-      "description": "The 19 MCP tools."
+      "description": "The MCP tools."
     },
     {
       "id": "f4",
@@ -216,11 +220,13 @@
           "name": "reviewModeButton"
         },
         {
-          "name": "reviewBar",
-          "status": "new"
+          "name": "reviewBar"
         },
         {
-          "name": "exportMenu",
+          "name": "exportMenu"
+        },
+        {
+          "name": "codeSection",
           "status": "new"
         }
       ]
@@ -259,7 +265,6 @@
     },
     {
       "id": "f7",
-      "status": "new",
       "type": "function",
       "name": "ReviewBar",
       "file": "packages/web/src/panels/ReviewBar.tsx",
@@ -268,7 +273,6 @@
     },
     {
       "id": "f8",
-      "status": "new",
       "type": "function",
       "name": "renderBoardFile",
       "file": "packages/web/src/canvas/exporter.ts",
@@ -277,7 +281,6 @@
     },
     {
       "id": "r3",
-      "status": "new",
       "type": "rule",
       "text": "PNG and SVG exports need an open board tab; Markdown works anywhere",
       "condition": "format !== 'md' && !tabOpen → UNAVAILABLE (503)",
@@ -287,10 +290,53 @@
     },
     {
       "id": "d3",
-      "status": "new",
       "type": "decision",
       "text": "The browser draws exports, not the server",
       "reason": "One renderer, so files match the canvas; no headless browser dependency.",
+      "date": "2026-12-06",
+      "by": "ai"
+    },
+    {
+      "id": "f9",
+      "status": "new",
+      "type": "function",
+      "name": "declarationLine",
+      "file": "packages/core/src/code/symbols.ts",
+      "symbol": "declarationLine",
+      "description": "Line patterns for TS/JS, Dart, Kotlin, Swift, Python: where a symbol is declared."
+    },
+    {
+      "id": "f10",
+      "status": "new",
+      "type": "function",
+      "name": "CodeIndex",
+      "file": "packages/server/src/code.ts",
+      "symbol": "CodeIndex",
+      "description": "Re-checks Function cards when cards or their folders change; sends code:status."
+    },
+    {
+      "id": "f11",
+      "status": "new",
+      "type": "function",
+      "name": "syncFromCode",
+      "file": "packages/server/src/sync.ts",
+      "symbol": "syncFromCode",
+      "description": "Changed files (git) → proposals: card fixes, renames, new exports, contract fields."
+    },
+    {
+      "id": "r4",
+      "status": "new",
+      "type": "rule",
+      "text": "sync_from_code only proposes; the agent applies inside its change set",
+      "condition": "readOnlyHint: true",
+      "affects": []
+    },
+    {
+      "id": "d4",
+      "status": "new",
+      "type": "decision",
+      "text": "Scan code with line patterns, not parsers",
+      "reason": "No language toolchains as dependencies; finding declarations in 5 languages is enough to keep cards true.",
       "date": "2026-12-06",
       "by": "ai"
     }
@@ -378,41 +424,63 @@
       "id": "l14",
       "from": "r3",
       "to": "s1.exportMenu",
-      "type": "decides",
-      "status": "new"
+      "type": "decides"
     },
     {
       "id": "l15",
       "from": "c3.changesets",
       "to": "s1.reviewBar",
-      "type": "displays",
-      "status": "new"
+      "type": "displays"
     },
     {
       "id": "l16",
       "from": "s1.reviewBar",
       "to": "f7",
-      "type": "calls",
-      "status": "new"
+      "type": "calls"
     },
     {
       "id": "l17",
       "from": "s1.exportMenu",
       "to": "f8",
-      "type": "calls",
-      "status": "new"
+      "type": "calls"
     },
     {
       "id": "l18",
       "from": "f7",
       "to": "st2",
-      "type": "uses",
-      "status": "new"
+      "type": "uses"
     },
     {
       "id": "l19",
       "from": "f8",
       "to": "c3",
+      "type": "uses"
+    },
+    {
+      "id": "l20",
+      "from": "c3.codeStatus",
+      "to": "s1.codeSection",
+      "type": "displays",
+      "status": "new"
+    },
+    {
+      "id": "l21",
+      "from": "s1.codeSection",
+      "to": "f6",
+      "type": "calls",
+      "status": "new"
+    },
+    {
+      "id": "l22",
+      "from": "f10",
+      "to": "st1",
+      "type": "uses",
+      "status": "new"
+    },
+    {
+      "id": "l23",
+      "from": "f11",
+      "to": "st1",
       "type": "uses",
       "status": "new"
     }
@@ -423,18 +491,17 @@
       "text": "Phase 3 next: review mode (dim unchanged cards, change-set bar), field-level diff, export PNG/SVG/MD.",
       "assignee": "ai",
       "resolved": true,
-      "answer": "Done in Phase 3. Turn on Review mode to see this change set.",
-      "status": "changed"
+      "answer": "Done in Phase 3. Turn on Review mode to see this change set."
     }
   ],
   "seq": {
     "c": 3,
     "st": 2,
-    "f": 8,
+    "f": 11,
     "s": 1,
-    "r": 3,
-    "l": 19,
-    "d": 3,
+    "r": 4,
+    "l": 23,
+    "d": 4,
     "n": 1
   },
   "updatedAt": "2026-12-06T12:00:00.000Z"

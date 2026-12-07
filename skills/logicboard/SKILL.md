@@ -14,7 +14,8 @@ LogicBoard is a local whiteboard with **one board per feature**. Its cards are A
 3. **Work in a change set.** Call `begin_changeset` with a short title before your first board write and `end_changeset` when the task is done. One task, one change set.
 4. **Keep the board true.** Whenever you add or change an API field, screen element, business rule, function or store, update the board with the `upsert_*` tools and `link` the cards (field → label it displays, screen → function it calls, function → contract or store it uses, rule → element it decides).
 5. **Decisions and unknowns.** Record non-obvious choices with `add_decision` (what and why). Do not guess: put open questions in `add_note` with `assignee: "human"`.
-6. **Hand over.** End your reply with the `end_changeset` summary and the line: `Open LogicBoard → <board title> → Review mode`.
+6. **Check against the code.** After changing code, call `sync_from_code` and apply the proposals that are right (`update_card`, `upsert_function`, `upsert_contract`) inside your change set. `get_board` also lists Function cards whose symbol moved or disappeared.
+7. **Hand over.** End your reply with the `end_changeset` summary and the line: `Open LogicBoard → <board title> → Review mode`.
 
 ## Tools
 
@@ -33,8 +34,10 @@ LogicBoard is a local whiteboard with **one board per feature**. Its cards are A
 | `add_decision`                      | Record a choice and its reason                                                      |
 | `add_note` / `answer_note`          | Ask the person something / answer a note                                            |
 | `link` / `unlink`                   | Connect cards or rows; remove a link by id                                          |
+| `update_card`                       | Change a card's own properties, e.g. a Function card's `file`, `symbol` or `line`   |
 | `remove_card`                       | Remove a card (shown as removed until the person reviews it)                        |
-| `export_board`                      | Write the board as Markdown or `.excalidraw` to `.logicboard/exports/`              |
+| `sync_from_code`                    | Compare the board with changed code; returns proposals, writes nothing              |
+| `export_board`                      | Write the board as Markdown, PNG, SVG or `.excalidraw` to `.logicboard/exports/`    |
 | `draw_raw`                          | Escape hatch: free Excalidraw shapes, only when no card type fits                   |
 
 **Good to know**
@@ -64,6 +67,7 @@ add_decision    boardId=visa-auto-renew text="Backend sends the subtitle text"
                 reason="Copy changes per market; the app only decides whether to show it."
 add_note        boardId=visa-auto-renew text="What if the card is already expired?" on=r1 assignee=human
 
+sync_from_code  boardId=visa-auto-renew   → proposals; apply the right ones
 end_changeset changesetId=<from begin_changeset>
 ```
 

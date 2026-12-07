@@ -1,4 +1,4 @@
-# Known issues and follow-ups (end of MVP, Dec 7, 2026)
+# Known issues and follow-ups (updated after Phase 4, Dec 7, 2026)
 
 You asked me to log issues for the end instead of stopping. None of these block the MVP. In rough order of importance:
 
@@ -20,5 +20,13 @@ You asked me to log issues for the end instead of stopping. None of these block 
 
 ## Process
 
-11. **The BRD's Phase 3 gate is still open:** "use it for one real Fastlink feature before going further." That needs you and a real feature.
+11. ~~The BRD's Phase 3 gate~~: done. You tried it on a real feature before Phase 4.
 12. **The repository has no remote**, so nothing is pushed. Commits are local on `main`.
+
+## Code awareness (Phase 4)
+
+13. **The scanner reads lines, not syntax.** A declaration split over unusual lines, or one built by a macro or decorator, can be missed and reported as "not in <file>". The fix is to correct the card, or tell me the pattern so I can add it.
+14. **Function cards cannot link to other Function cards.** The board model allows `uses` only from a function to a contract or a store, so "this function calls that function" cannot be drawn. That is a BRD-level choice; adding a function → function link type is easy if you want it.
+15. **"Moved" is looked for nearby only:** the same folder and the files changed on the branch. A function moved to a far folder in an old commit is reported missing, and `sync_from_code` then lists the new exports to pick from.
+16. **Contract ↔ type matching is a heuristic:** by name (`HomeResponse` ↔ `GET /home`) or by at least two shared fields. Unusual names may not match; the agent can still update the contract itself.
+17. **In auto mode, Claude Code checks each MCP call** with a service that sometimes does not answer. Allowing `mcp__logicboard` in `.claude/settings.json` avoids it (now in the README).

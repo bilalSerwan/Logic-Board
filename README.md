@@ -2,7 +2,7 @@
 
 A local-first whiteboard with **one board per feature**. AI coding agents (Claude Code, Codex CLI, Gemini CLI, Cursor, Kimi) read and update the board through MCP, so you review a feature as a picture instead of long terminal output.
 
-> Status: **MVP done (Phases 1–3)**: boards, typed cards, MCP, review mode, export. Phases 4 and 5 are plans ([`docs/PHASE4_PLAN.md`](docs/PHASE4_PLAN.md), [`docs/PHASE5_PLAN.md`](docs/PHASE5_PLAN.md)). Known issues: [`docs/ISSUES.md`](docs/ISSUES.md).
+> Status: **Phases 1–4 done**: boards, typed cards, MCP, review mode, export, code awareness. Phase 5 (team mode) is a plan: [`docs/PHASE5_PLAN.md`](docs/PHASE5_PLAN.md). Known issues: [`docs/ISSUES.md`](docs/ISSUES.md).
 
 ![Review mode on the demo board](docs/design/phase3-review.png)
 
@@ -29,7 +29,7 @@ node /path/to/logicboard/packages/server/bin/logicboard.js         # starts the 
 
 ## Connect your AI agent (MCP)
 
-LogicBoard is an MCP server with 19 tools (`list_boards`, `get_board`, `upsert_contract`, `upsert_screen`, `upsert_rule`, `link`, `add_note`, `begin_changeset` / `end_changeset`, …). Two ways to connect:
+LogicBoard is an MCP server with 21 tools (`list_boards`, `get_board`, `upsert_contract`, `upsert_screen`, `upsert_rule`, `link`, `add_note`, `begin_changeset` / `end_changeset`, `sync_from_code`, …). Two ways to connect:
 
 - **stdio** (recommended): `logicboard mcp` runs in your repo, finds `.logicboard/` from the working directory (or `--cwd <dir>`), and starts the board server if it is not running.
 - **HTTP**: `http://127.0.0.1:4317/mcp` while `logicboard` is running (local requests only; the port may differ, it is printed at start).
@@ -41,6 +41,8 @@ Below, `npx logicboard mcp` is the published command. Until then, use `node /pat
 ```bash
 claude mcp add logicboard -- npx logicboard mcp
 ```
+
+In **auto mode**, allow the tools so each call does not wait on the auto-mode check: add `"mcp__logicboard"` to `permissions.allow` in your repo's `.claude/settings.json`.
 
 or over HTTP: `claude mcp add --transport http logicboard http://127.0.0.1:4317/mcp`
 
@@ -80,6 +82,7 @@ Then try: _"Create the Visa Auto Renew board with GET /home returning homeTitle 
 - **Double-click a function card** to open its file in VS Code or Cursor (`editor` in `.logicboard/config.json`).
 - **Draw freely** with the Excalidraw tools around the cards; drawings are saved to `layout.json`.
 - **Review mode** (button or `R`) after your agent worked: unchanged cards fade, changed rows show `was → now`, removed ones are struck through. The bar at the bottom shows the change set (title, agent, `+2 new · 1 changed · 0 removed`); ‹ › jumps from change to change. **Accept** one card in the inspector, or **Accept all**.
+- **Code check**: Function cards are checked against your code while LogicBoard runs, and re-checked when those files change. A renamed or deleted function gets a dashed red frame and "⚠ not in <file>"; a moved one is orange. The inspector's **Code** section explains it and fixes a changed line or file in one click. Your agent runs `sync_from_code` after changing code to get proposals: renames, new functions, and fields of data types that differ from a contract (`HomeResponse` ↔ `GET /home`). Languages: TypeScript / JavaScript, Dart, Kotlin, Swift, Python.
 - **Export ▾**: PNG, SVG, `.excalidraw` (cards and drawings, opens in Excalidraw) or Markdown. Agents export with the `export_board` tool and can look at the board with `get_board format=png`; PNG and SVG are drawn by the open board tab, so keep it open. From a terminal: `logicboard export <board> --format png`.
 
 ## What is stored where
@@ -99,7 +102,7 @@ Files are stable, sorted JSON, so they diff and review well in PRs. Edit them by
 
 ```bash
 pnpm check                  # typecheck + lint + unit tests
-pnpm test:e2e               # Playwright: boards, MCP → canvas timing, inspector, drag-to-pin, review, export (builds first)
+pnpm test:e2e               # Playwright: boards, MCP → canvas timing, inspector, drag-to-pin, review, export, code check (builds first)
 pnpm --filter @logicboard/web dev   # Vite dev server on :5173, proxies to a running `pnpm lb` on :4317
 pnpm seed                   # regenerate the demo and "LogicBoard (self)" boards
 ```

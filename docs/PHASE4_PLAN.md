@@ -1,8 +1,18 @@
-# Phase 4 plan: code awareness (plan only)
+# Phase 4 plan: code awareness
 
-Status: **not started**. Written at the end of the MVP (Dec 7, 2026), as the BUILD_PROMPT asks: plan only, no code. BRD: FR-09, FR-15, FR-16, FR-17.
+Status: **done Dec 7, 2026**. You tried the MVP on a real feature and asked to go ahead. BRD: FR-09, FR-15, FR-16, FR-17.
 
-The BRD gate for Phase 3 comes first: use LogicBoard on one real Fastlink feature, then adjust this plan to what that run shows.
+## What changed from the plan
+
+- **New `update_card` tool.** Agents had no way to repoint a Function card at a new file or line (the upserts match by file + symbol, so changing the file would create a second card). This brings the server to 21 tools.
+- **"Moved" is looked for** in the same folder and in the files changed on the branch, not across the whole repository.
+- **Data classes are not proposed as Function cards.** `sync_from_code` treats them as contract fields instead.
+
+## Decisions taken without asking
+
+- **Languages:** TS/JS, Dart, Kotlin, Swift and Python, all of them, because a line pattern per language is cheap.
+- **When `sync_from_code` runs:** only on request (the agent instructions tell agents to run it after changing code). No git hook yet.
+- **What counts as changed:** files changed since `main` / `master` / `develop` (or `origin/…`), plus uncommitted and untracked files. On the base branch itself it uses the last 10 commits.
 
 ## Already done in Phases 2 and 3
 
