@@ -29,6 +29,7 @@ export const api = {
   listBoards: () => request<BoardListItem[]>('GET', '/api/boards'),
   getBoard: (id: string) => request<BoardSnapshot>('GET', `/api/boards/${encodeURIComponent(id)}`),
   markdownUrl: (id: string) => `/api/boards/${encodeURIComponent(id)}/export.md`,
+  promptUrl: (id: string) => `/api/boards/${encodeURIComponent(id)}/export.prompt`,
   search: (q: string) => request<SearchHit[]>('GET', `/api/search?q=${encodeURIComponent(q)}`),
   createBoard: (title: string, template: TemplateName = 'blank') =>
     request<Board>('POST', '/api/boards', { title, template }),

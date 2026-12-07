@@ -534,15 +534,16 @@ export function createMcpServer(ctx: McpContext): McpServer {
   tool(
     'export_board',
     'Export a board',
-    'Use to share a board outside LogicBoard. "md" writes a Markdown spec (good for PR descriptions) and works anywhere. "png", "svg" and "excalidraw" (cards and drawings, editable in Excalidraw) are drawn by the board open in the browser, exactly as it looks. Writes to .logicboard/exports/ and returns the file path.',
+    'Use to share a board outside LogicBoard. "md" writes a Markdown spec (good for PR descriptions) and works anywhere. "prompt" returns a plain-text block describing the feature, to paste into another AI tool or chat. "png", "svg" and "excalidraw" (cards and drawings, editable in Excalidraw) are drawn by the board open in the browser, exactly as it looks. Writes to .logicboard/exports/ and returns the file path.',
     {
       boardId: boardIdParam,
-      format: z.enum(EXPORT_FORMATS).describe('"md", "png", "svg" or "excalidraw".'),
+      format: z.enum(EXPORT_FORMATS).describe('"md", "prompt", "png", "svg" or "excalidraw".'),
     },
     async ({ boardId, format }) => {
       const id = resolveBoardId(store, boardId);
       const r = await exportBoard(store, id, format, ctx.render);
-      return text(`Wrote ${r.path} (${r.bytes} bytes)`, {
+      const body = format === 'prompt' ? `\n\n${r.data.toString('utf8')}` : '';
+      return text(`Wrote ${r.path} (${r.bytes} bytes)${body}`, {
         boardId: id,
         path: r.path,
         format,

@@ -4,7 +4,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { BoardStore, VERSION, WORKSPACE_DIR, slugify } from '@logicboard/core';
 import { authHeaders, isLoopback, newToken } from './auth.js';
-import { EXPORT_FORMATS, exportBoard } from './export.js';
+import { EXPORT_FORMATS, TEXT_FORMATS, exportBoard, type ExportFormat } from './export.js';
 import { findRunningServer } from './runtime.js';
 import { gettingStartedSketch } from './sketch.js';
 import { startServer } from './start.js';
@@ -17,8 +17,9 @@ Usage
                                                       (every request needs the token; env LOGICBOARD_TOKEN)
   logicboard init [--cwd <dir>]                       Create .logicboard/ with a sample board
   logicboard mcp [--cwd <dir>]                        MCP server over stdio for AI agents (starts the board if needed)
-  logicboard export <board> [--format md|png|svg|excalidraw] [--cwd <dir>]
+  logicboard export <board> [--format md|prompt|png|svg|excalidraw] [--cwd <dir>]
                                                       Export a board to .logicboard/exports/ (default md;
+                                                      prompt = text to paste into any AI chat;
                                                       png/svg/excalidraw need the board open in a browser)
   logicboard --version | --help
 `;
@@ -190,9 +191,9 @@ export async function exportCommand(
   format: string,
   log: (line: string) => void = console.log,
 ): Promise<string> {
-  if (!board) throw new Error('Usage: logicboard export <board> [--format md|png|svg|excalidraw]');
+  if (!board) throw new Error('Usage: logicboard export <board> [--format md|prompt|png|svg|excalidraw]');
   if (!(EXPORT_FORMATS as readonly string[]).includes(format))
-    throw new Error(`Unknown format "${format}". Use md, png, svg or excalidraw.`);
+    throw new Error(`Unknown format "${format}". Use md, prompt, png, svg or excalidraw.`);
   const running = await findRunningServer(root);
   if (running) {
     const headers = authHeaders(running.token);
@@ -212,9 +213,9 @@ export async function exportCommand(
     log(`Wrote ${body.path}`);
     return body.path;
   }
-  if (format !== 'md') {
+  if (!TEXT_FORMATS.includes(format as ExportFormat)) {
     throw new Error(
-      `${format} export is drawn by the board in your browser. Start LogicBoard (\`logicboard\`), keep the board open, and run this again. Markdown works without it: --format md.`,
+      `${format} export is drawn by the board in your browser. Start LogicBoard (\`logicboard\`), keep the board open, and run this again. Markdown and prompt work without it: --format md or --format prompt.`,
     );
   }
   const store = await BoardStore.open(root);
@@ -231,7 +232,7 @@ export async function exportCommand(
             .join(', ') || 'none'
         }.`,
       );
-    const r = await exportBoard(store, id, 'md');
+    const r = await exportBoard(store, id, format as ExportFormat);
     log(`Wrote ${r.path}`);
     return r.path;
   } finally {

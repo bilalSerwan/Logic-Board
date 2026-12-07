@@ -344,6 +344,9 @@ describe('draw_raw and export', () => {
     const md = await ok('export_board', { boardId: B, format: 'md' });
     expect(md.data.path).toBe(join(root, '.logicboard', 'exports', `${B}.md`));
     expect(await readFile(md.data.path, 'utf8')).toMatch(/^# Visa Card Auto Renew/);
+    const prompt = await ok('export_board', { boardId: B, format: 'prompt' });
+    expect(prompt.data.path).toBe(join(root, '.logicboard', 'exports', `${B}.prompt.txt`));
+    expect(prompt.text).toMatch(/<feature-board title="Visa Card Auto Renew">[\s\S]*homeTitle: string/);
     await fails('export_board', { boardId: B, format: 'svg' }, /UNAVAILABLE/);
     await fails('export_board', { boardId: B, format: 'pdf' }, /format/);
   });

@@ -90,11 +90,12 @@ export function TopBar({ theme }: { theme: 'light' | 'dark' }) {
   );
 }
 
-const FORMATS: Array<{ format: BrowserExportFormat | 'md'; label: string; hint: string }> = [
+const FORMATS: Array<{ format: BrowserExportFormat | 'md' | 'prompt'; label: string; hint: string }> = [
   { format: 'png', label: 'PNG image', hint: 'for PRs and chat' },
   { format: 'svg', label: 'SVG image', hint: 'sharp at any size' },
   { format: 'excalidraw', label: '.excalidraw', hint: 'cards and drawings, opens in Excalidraw' },
   { format: 'md', label: 'Markdown', hint: 'cards as text, for docs and agents' },
+  { format: 'prompt', label: 'Copy as prompt', hint: 'to paste into any AI chat' },
 ];
 
 function ExportMenu({ boardId }: { boardId: string }) {
@@ -109,8 +110,19 @@ function ExportMenu({ boardId }: { boardId: string }) {
     return () => window.removeEventListener('pointerdown', close);
   }, [open]);
 
-  const run = async (format: BrowserExportFormat | 'md') => {
+  const run = async (format: BrowserExportFormat | 'md' | 'prompt') => {
     setOpen(false);
+    if (format === 'prompt') {
+      try {
+        const res = await fetch(api.promptUrl(boardId));
+        if (!res.ok) throw new Error(`server answered ${res.status}`);
+        await navigator.clipboard.writeText(await res.text());
+        showToast('Copied the board as a prompt. Paste it into any AI chat.');
+      } catch (err) {
+        showToast(`Copy failed: ${err instanceof Error ? err.message : String(err)}`);
+      }
+      return;
+    }
     if (format === 'md') {
       const a = document.createElement('a');
       a.href = api.markdownUrl(boardId);

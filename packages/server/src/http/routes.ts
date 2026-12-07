@@ -9,6 +9,7 @@ import {
   searchBoards,
   VERSION,
   boardToMarkdown,
+  boardToPrompt,
   type BoardStore,
   type BoardSnapshot,
 } from '@logicboard/core';
@@ -61,6 +62,12 @@ export function registerRoutes(
       .header('content-type', 'text/markdown; charset=utf-8')
       .header('content-disposition', `attachment; filename="${board.id}.md"`)
       .send(boardToMarkdown(board));
+  });
+
+  // The board as a prompt block, for the Export menu's "Copy as prompt".
+  app.get<{ Params: { id: string } }>('/api/boards/:id/export.prompt', async (req, reply) => {
+    const { board } = store.get(req.params.id);
+    return reply.header('content-type', 'text/plain; charset=utf-8').send(boardToPrompt(board));
   });
 
   // Write an export to .logicboard/exports/ (used by `logicboard export`).

@@ -3,13 +3,23 @@ import { join } from 'node:path';
 import {
   LogicBoardError,
   boardToMarkdown,
+  boardToPrompt,
   workspacePaths,
   type BoardStore,
   type BrowserExportFormat,
 } from '@logicboard/core';
 import type { RenderedExport } from './ws/hub.js';
 
-export const EXPORT_FORMATS = ['md', 'png', 'svg', 'excalidraw'] as const;
+export const EXPORT_FORMATS = ['md', 'prompt', 'png', 'svg', 'excalidraw'] as const;
+/** Formats written on the server, without a browser tab. */
+export const TEXT_FORMATS: readonly ExportFormat[] = ['md', 'prompt'];
+const EXT: Record<ExportFormat, string> = {
+  md: 'md',
+  prompt: 'prompt.txt',
+  png: 'png',
+  svg: 'svg',
+  excalidraw: 'excalidraw',
+};
 export type ExportFormat = (typeof EXPORT_FORMATS)[number];
 
 /** Draws png / svg / excalidraw in an open browser tab (Hub.renderExport). */
@@ -34,7 +44,7 @@ export async function exportBoard(
   if (!EXPORT_FORMATS.includes(format))
     throw new LogicBoardError(
       'INVALID',
-      `Unknown format "${String(format)}". Use md, png, svg or excalidraw.`,
+      `Unknown format "${String(format)}". Use md, prompt, png, svg or excalidraw.`,
     );
   const { board } = store.get(boardId);
   let data: Buffer;
@@ -42,6 +52,9 @@ export async function exportBoard(
   if (format === 'md') {
     data = Buffer.from(boardToMarkdown(board));
     mimeType = 'text/markdown';
+  } else if (format === 'prompt') {
+    data = Buffer.from(boardToPrompt(board));
+    mimeType = 'text/plain';
   } else {
     if (!render)
       throw new LogicBoardError(
@@ -52,7 +65,7 @@ export async function exportBoard(
   }
   const dir = join(workspacePaths(store.root).dir, 'exports');
   await mkdir(dir, { recursive: true });
-  const path = join(dir, `${boardId}.${format}`);
+  const path = join(dir, `${boardId}.${EXT[format]}`);
   await writeFile(path, data);
   return { path, format, bytes: data.length, data, mimeType };
 }

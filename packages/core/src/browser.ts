@@ -14,3 +14,4 @@ export * from './layout/metrics.js';
 export * from './code/symbols.js';
 export * from './templates.js';
 export * from './search.js';
+export * from './export/prompt.js';
