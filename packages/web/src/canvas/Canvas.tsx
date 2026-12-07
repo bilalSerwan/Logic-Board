@@ -6,7 +6,15 @@ import type { AssetFile, Board, BoardSnapshot, Layout } from '@logicboard/core/b
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { api } from '../state/api';
 import { editorUrl } from '../inspector/model';
-import { connection, onBoardMessage, select, setPosition, showToast, useApp } from '../state/store';
+import {
+  connection,
+  onBoardMessage,
+  select,
+  sendPresence,
+  setPosition,
+  showToast,
+  useApp,
+} from '../state/store';
 import { buildCardElements, countCards, isLb } from './cardScene';
 import { FreeSync } from './sync';
 
@@ -307,6 +315,35 @@ export default function Canvas({ boardId, snapshot, theme, readOnly }: Props) {
     rebuildCards();
   }, [reviewMode, code, rebuildCards]);
 
+  // Other people's cursors and selections (team mode, or your other tabs).
+  const peers = useApp((s) => s.peers);
+  useEffect(() => {
+    const excalidraw = apiRef.current;
+    if (!excalidraw) return;
+    const collaborators = new Map(
+      peers.map((p) => [
+        p.id,
+        {
+          id: p.id,
+          username: p.name,
+          color: { background: p.color, stroke: p.color },
+          ...(p.pointer ? { pointer: { x: p.pointer.x, y: p.pointer.y, tool: 'pointer' as const } } : {}),
+          selectedElementIds: Object.fromEntries(
+            p.selection
+              ? cards.current
+                  .filter((el) => el.groupIds.includes(`lb:${p.selection}`))
+                  .map((el) => [el.id, true])
+              : [],
+          ),
+        },
+      ]),
+    );
+    excalidraw.updateScene({
+      collaborators: collaborators as never,
+      captureUpdate: CaptureUpdateAction.NEVER,
+    });
+  }, [peers]);
+
   // ‹ › in the change-set bar: center the selected card.
   const focusRequest = useApp((s) => s.focusRequest);
   useEffect(() => {
@@ -464,7 +501,8 @@ export default function Canvas({ boardId, snapshot, theme, readOnly }: Props) {
         initialData={initialData}
         excalidrawAPI={onApi}
         onChange={onChange}
-        onPointerUpdate={({ button }) => {
+        onPointerUpdate={({ button, pointer }) => {
+          sendPresence({ x: Math.round(pointer.x), y: Math.round(pointer.y) });
           if (button === 'down' && !pointerDown.current) {
             pointerDown.current = true;
             syncRef.current?.setPointerDown(true);

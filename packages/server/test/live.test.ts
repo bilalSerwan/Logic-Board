@@ -337,3 +337,42 @@ describe('code awareness', () => {
     ).toBeTruthy();
   });
 });
+
+describe('presence', () => {
+  test('each tab sees the others (not itself), with pointer, selection and a color; leaving removes it', async () => {
+    const a = await connect();
+    const b = await connect();
+    for (const c of [a, b]) c.send({ type: 'subscribe', boardId: 'live' });
+    await a.waitFor('presence:list');
+    const from = a.messages.length;
+    b.send({
+      type: 'presence:update',
+      boardId: 'live',
+      name: 'Sara',
+      pointer: { x: 10, y: 20 },
+      selection: 'c1',
+    });
+    const seen = await a.waitFor('presence:list', (m) => m.peers.length === 1, { from });
+    expect(seen.peers[0]).toMatchObject({ name: 'Sara', pointer: { x: 10, y: 20 }, selection: 'c1' });
+    expect(seen.peers[0]!.color).toMatch(/^#[0-9a-f]{6}$/);
+    // B does not get itself back.
+    expect(b.messages.filter((m) => m.type === 'presence:list').every((m) => m.peers.length === 0)).toBe(
+      true,
+    );
+
+    const gone = a.messages.length;
+    b.close();
+    expect(await a.waitFor('presence:list', (m) => m.peers.length === 0, { from: gone })).toBeTruthy();
+  });
+
+  test('presence for a board the tab did not subscribe to is ignored', async () => {
+    const a = await connect();
+    a.send({ type: 'subscribe', boardId: 'live' });
+    await a.waitFor('presence:list');
+    const b = await connect();
+    const from = a.messages.length;
+    b.send({ type: 'presence:update', boardId: 'live', name: 'Spy' });
+    await new Promise((r) => setTimeout(r, 100));
+    expect(a.messages.slice(from).some((m) => m.type === 'presence:list')).toBe(false);
+  });
+});

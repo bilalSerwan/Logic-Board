@@ -4,6 +4,7 @@ import type {
   BoardSnapshot,
   ChangeSetInfo,
   CodeStatus,
+  Peer,
   OpResult,
   ServerMessage,
   WorkspaceConfig,
@@ -43,7 +44,14 @@ export interface AppState {
   focusRequest: number;
   /** The current board's Function cards checked against the code. */
   code: CodeStatus;
+  /** Other people on the current board (team mode, or your other tabs). */
+  peers: Peer[];
+  /** Your name for the others, kept in this browser. */
+  myName: string;
 }
+
+const NAME_KEY = 'logicboard:name';
+const storedName = typeof localStorage !== 'undefined' ? localStorage.getItem(NAME_KEY) : null;
 
 export const connection = new Connection(defaultWsUrl());
 
@@ -70,6 +78,8 @@ export const useApp = create<AppState>(() => ({
   reviewMode: false,
   focusRequest: 0,
   code: {},
+  peers: [],
+  myName: storedName || `Guest ${Math.floor(100 + Math.random() * 900)}`,
 }));
 
 /** Listeners that need every server message for the current board (the canvas). */
@@ -103,8 +113,12 @@ export function selectBoard(id: string | undefined): void {
     selection: undefined,
     changesets: [],
     code: {},
+    peers: [],
   });
-  if (id) connection.send({ type: 'subscribe', boardId: id });
+  if (id) {
+    connection.send({ type: 'subscribe', boardId: id });
+    sendPresence(null);
+  }
   const hash = id ? `#/b/${encodeURIComponent(id)}` : '';
   if (location.hash !== hash) history.replaceState(null, '', hash || location.pathname);
 }
@@ -143,6 +157,9 @@ function handle(msg: ServerMessage): void {
       break;
     case 'changesets:list':
       if (msg.boardId === state.currentId) useApp.setState({ changesets: msg.changesets });
+      break;
+    case 'presence:list':
+      if (msg.boardId === state.currentId) useApp.setState({ peers: msg.peers });
       break;
     case 'code:status':
       if (msg.boardId === state.currentId) useApp.setState({ code: msg.symbols });
@@ -245,7 +262,10 @@ export function startConnection(): void {
   connection.onStatus((open) => {
     useApp.setState({ connected: open });
     const { currentId } = useApp.getState();
-    if (open && currentId) connection.send({ type: 'subscribe', boardId: currentId });
+    if (open && currentId) {
+      connection.send({ type: 'subscribe', boardId: currentId });
+      sendPresence();
+    }
   });
   connection.start();
   window.addEventListener('hashchange', () => selectBoard(boardIdFromHash()));
@@ -271,3 +291,43 @@ export async function attempt<T>(fn: () => Promise<T>): Promise<T | undefined> {
     return undefined;
   }
 }
+
+// ---- presence ----------------------------------------------------------------------
+
+let lastPointer: { x: number; y: number } | null = null;
+let presenceTimer: ReturnType<typeof setTimeout> | undefined;
+let presenceSentAt = 0;
+
+/** Tell the others where my pointer is and what I selected; at most ~20 updates a second. */
+export function sendPresence(pointer?: { x: number; y: number } | null): void {
+  if (pointer !== undefined) lastPointer = pointer;
+  const flush = () => {
+    presenceTimer = undefined;
+    presenceSentAt = Date.now();
+    const { currentId, myName, selection } = useApp.getState();
+    if (!currentId) return;
+    connection.send({
+      type: 'presence:update',
+      boardId: currentId,
+      name: myName,
+      pointer: lastPointer,
+      selection: selection ?? null,
+    });
+  };
+  if (presenceTimer) return;
+  const wait = Math.max(0, 50 - (Date.now() - presenceSentAt));
+  presenceTimer = setTimeout(flush, wait);
+}
+
+export function setMyName(name: string): void {
+  const clean = name.trim().slice(0, 40);
+  if (!clean) return;
+  localStorage.setItem(NAME_KEY, clean);
+  useApp.setState({ myName: clean });
+  sendPresence();
+}
+
+// Selection changes are presence too.
+useApp.subscribe((s, prev) => {
+  if (s.selection !== prev.selection && s.currentId) sendPresence();
+});

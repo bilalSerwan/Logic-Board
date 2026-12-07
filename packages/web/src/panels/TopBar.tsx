@@ -2,7 +2,7 @@ import type { BrowserExportFormat } from '@logicboard/core/browser';
 import { useEffect, useRef, useState } from 'react';
 import { unreviewedCount } from '../inspector/review';
 import { api } from '../state/api';
-import { attempt, relayout, setReviewMode, setTheme, showToast, useApp } from '../state/store';
+import { attempt, relayout, setMyName, setReviewMode, setTheme, showToast, useApp } from '../state/store';
 import { Branch, HalfCircle, Moon, Sun } from './icons';
 
 export function TopBar({ theme }: { theme: 'light' | 'dark' }) {
@@ -53,6 +53,7 @@ export function TopBar({ theme }: { theme: 'light' | 'dark' }) {
         </a>
       )}
       <div className="spacer" />
+      {board && <People />}
       {board && board.cards.length > 0 && (
         <button
           className="btn"
@@ -140,6 +141,41 @@ function ExportMenu({ boardId }: { boardId: string }) {
           ))}
         </div>
       )}
+    </div>
+  );
+}
+
+const initials = (name: string) =>
+  name
+    .split(/\s+/)
+    .map((w) => w[0] ?? '')
+    .join('')
+    .slice(0, 2)
+    .toUpperCase();
+
+/** Who else is on this board, and you (click to change your name). */
+function People() {
+  const peers = useApp((s) => s.peers);
+  const myName = useApp((s) => s.myName);
+  if (!peers.length) return null;
+  return (
+    <div className="people" aria-label="People on this board">
+      {peers.slice(0, 5).map((p) => (
+        <span key={p.id} className="avatar" style={{ background: p.color }} title={p.name}>
+          {initials(p.name)}
+        </span>
+      ))}
+      {peers.length > 5 && <span className="avatar more">+{peers.length - 5}</span>}
+      <button
+        className="avatar me"
+        title={`You: ${myName} (click to change your name)`}
+        onClick={() => {
+          const name = prompt('Your name for the others on this board:', myName);
+          if (name) setMyName(name);
+        }}
+      >
+        {initials(myName)}
+      </button>
     </div>
   );
 }

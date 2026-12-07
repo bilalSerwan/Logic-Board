@@ -40,7 +40,27 @@ export type ClientMessage =
   | { type: 'board:accept'; boardId: string; ids?: string[] }
   /** The tab's answer to export:request: base64 for png, text for svg and excalidraw. */
   | { type: 'export:result'; requestId: string; ok: true; data: string; mimeType: string }
-  | { type: 'export:result'; requestId: string; ok: false; error: string };
+  | { type: 'export:result'; requestId: string; ok: false; error: string }
+  /** Team mode: who I am, where my pointer is (scene coordinates) and what I selected. */
+  | {
+      type: 'presence:update';
+      boardId: string;
+      name: string;
+      pointer?: { x: number; y: number } | null;
+      selection?: string | null;
+    };
+
+/** Someone else looking at the same board. */
+export interface Peer {
+  /** Per connection, not per person. */
+  id: string;
+  name: string;
+  /** Assigned by the server so peers are told apart. */
+  color: string;
+  pointer?: { x: number; y: number };
+  /** Card or note id. */
+  selection?: string;
+}
 
 /** Formats only a browser can draw (Excalidraw renders in the page). */
 export type BrowserExportFormat = 'png' | 'svg' | 'excalidraw';
@@ -68,6 +88,8 @@ export type ServerMessage =
   | { type: 'changesets:list'; boardId: string; changesets: ChangeSetInfo[] }
   /** Draw this board in the page and answer with export:result (used by MCP and the CLI). */
   | { type: 'export:request'; requestId: string; boardId: string; format: BrowserExportFormat }
+  /** The other people on this board (the receiver is left out). */
+  | { type: 'presence:list'; boardId: string; peers: Peer[] }
   /** Where each Function card's symbol is in the code. Sent on subscribe and when code or cards change. */
   | { type: 'code:status'; boardId: string; symbols: CodeStatus };
 

@@ -7,6 +7,7 @@ import {
   type BrowserExportFormat,
   type ChangeSetInfo,
   type ClientMessage,
+  type Peer,
   type ServerMessage,
 } from '@logicboard/core';
 import type { FastifyInstance } from 'fastify';
@@ -46,6 +47,13 @@ const ClientMessageSchema = z.discriminatedUnion('type', [
     ids: z.array(z.string()).max(500).optional(),
   }),
   z.object({
+    type: z.literal('presence:update'),
+    boardId: z.string(),
+    name: z.string().trim().min(1).max(40),
+    pointer: z.object({ x: z.number(), y: z.number() }).nullable().optional(),
+    selection: z.string().max(40).nullable().optional(),
+  }),
+  z.object({
     type: z.literal('export:result'),
     requestId: z.string(),
     ok: z.boolean(),
@@ -66,7 +74,14 @@ const EXPORT_TIMEOUT_MS = 20_000;
 interface Client {
   socket: WebSocket;
   boards: Set<string>;
+  id: string;
+  color: string;
+  /** Presence per board, once the tab sent presence:update. */
+  presence: Map<string, Omit<Peer, 'id' | 'color'>>;
 }
+
+/** Cursor colors, distinct in light and dark. */
+const PEER_COLORS = ['#e8590c', '#1971c2', '#2f9e44', '#c2255c', '#6741d9', '#0c8599', '#f08c00', '#5c940d'];
 
 /**
  * One WebSocket hub per server. Every tab gets the board list; tabs subscribed to a board get a
@@ -125,10 +140,21 @@ export class Hub {
     for (const client of this.clients) client.socket.close(1001, 'server shutting down');
   }
 
+  private nextColor = 0;
+
   private connect(socket: WebSocket): void {
-    const client: Client = { socket, boards: new Set() };
+    const client: Client = {
+      socket,
+      boards: new Set(),
+      id: randomUUID().slice(0, 8),
+      color: PEER_COLORS[this.nextColor++ % PEER_COLORS.length]!,
+      presence: new Map(),
+    };
     this.clients.add(client);
-    socket.on('close', () => this.clients.delete(client));
+    socket.on('close', () => {
+      this.clients.delete(client);
+      for (const boardId of client.presence.keys()) this.sendPresence(boardId);
+    });
     socket.on('message', (data) => this.receive(client, data.toString()));
     this.send(client, {
       type: 'hello',
@@ -162,6 +188,7 @@ export class Hub {
           client.boards.add(msg.boardId);
           this.send(client, { type: 'board:snapshot', boardId: msg.boardId, board, layout, rev });
           void this.sendChangesets(msg.boardId, client);
+          this.sendPresenceTo(client, msg.boardId);
           if (this.code)
             void this.code
               .get(msg.boardId)
@@ -171,7 +198,18 @@ export class Hub {
         }
         case 'unsubscribe':
           client.boards.delete(msg.boardId);
+          if (client.presence.delete(msg.boardId)) this.sendPresence(msg.boardId);
           break;
+        case 'presence:update': {
+          if (!client.boards.has(msg.boardId)) break;
+          client.presence.set(msg.boardId, {
+            name: msg.name,
+            ...(msg.pointer ? { pointer: msg.pointer } : {}),
+            ...(msg.selection ? { selection: msg.selection } : {}),
+          });
+          this.sendPresence(msg.boardId, client);
+          break;
+        }
         case 'layout:set-free': {
           this.origin = client;
           try {
@@ -302,6 +340,20 @@ export class Hub {
     for (const client of this.clients) {
       if (client !== this.origin && client.boards.has(boardId)) this.send(client, msg);
     }
+  }
+
+  /** Everyone on the board gets the others (not themselves); `changed` does not need its own copy. */
+  private sendPresence(boardId: string, changed?: Client): void {
+    for (const c of this.clients) if (c !== changed && c.boards.has(boardId)) this.sendPresenceTo(c, boardId);
+  }
+
+  private sendPresenceTo(client: Client, boardId: string): void {
+    const peers: Peer[] = [];
+    for (const c of this.clients) {
+      const p = c !== client && c.boards.has(boardId) ? c.presence.get(boardId) : undefined;
+      if (p) peers.push({ id: c.id, color: c.color, ...p });
+    }
+    this.send(client, { type: 'presence:list', boardId, peers });
   }
 
   private broadcastBoard(boardId: string, msg: ServerMessage): void {

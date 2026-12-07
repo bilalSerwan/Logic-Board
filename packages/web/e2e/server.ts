@@ -14,7 +14,7 @@ export interface TestServer {
 }
 
 /** Run the built `logicboard` CLI on a fresh temp copy of examples/demo-repo. */
-export async function startServer(): Promise<TestServer> {
+export async function startServer(extraArgs: string[] = []): Promise<TestServer> {
   const workdir = await mkdtemp(join(tmpdir(), 'lb-e2e-'));
   await cp(join(repoRoot, 'examples', 'demo-repo'), workdir, { recursive: true });
   await rm(join(workdir, '.logicboard', '.runtime.json'), { force: true });
@@ -27,6 +27,7 @@ export async function startServer(): Promise<TestServer> {
       '--no-open',
       '--port',
       '0',
+      ...extraArgs,
     ],
     { stdio: ['ignore', 'pipe', 'inherit'] },
   );
