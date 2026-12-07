@@ -1,6 +1,6 @@
 # Phase 7 plan: accounts, teams and invites, boards on the server
 
-Status: **planned** (Dec 7, 2026), after Phase 6. Your choices: boards in a database on the server; invite links; email + password; agents use personal API tokens or a "log in like Claude does" flow.
+Status: **done** (Dec 7, 2026). Planned after Phase 6. Your choices: boards in a database on the server; invite links; email + password; agents use personal API tokens or a "log in like Claude does" flow.
 
 ## What changes for people
 
@@ -55,7 +55,15 @@ Status: **planned** (Dec 7, 2026), after Phase 6. Your choices: boards in a data
 
 - `logicboard push` / `pull` between a repo and a team. README "Run a team server" (data folder, backups, HTTPS with a proxy), e2e for sign-up → invite → second user joins → both edit a board.
 
-## Defaults I will take unless you say otherwise
+## What was built (differences from the plan)
+
+- **Tables:** boards, versions, change sets and assets are generic `documents` / `document_versions` rows (path + content per team), the same paths as `.logicboard/` in a repo. One `SqliteBackend` covers them all. Migration 2 added `password_resets`.
+- **Device login** codes live in the server's memory for 10 minutes; a restart cancels pending logins (run `logicboard login` again).
+- **History** lives on the account server only. In a repo, history is git.
+- **Push / pull** copy boards and their images, not change sets.
+- Commits: 22aa55f (7.1), 6b9a42e (7.2), b759228 (7.3), eb11ec6 + 42f5e90 (7.4), cf770e7 (7.5), 55456bb (7.6), e7cb1bb and the docs commit (7.7).
+
+## Defaults taken
 
 1. **The server's admin** is the first account; after that, anyone with an invite link can join that team, and sign-up without an invite can be turned off (`--no-open-signup`).
 2. **No email sending** (you chose links), so no "forgot password" email: an owner or the admin can reset a member's password and share a one-time link.

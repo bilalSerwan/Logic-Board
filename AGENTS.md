@@ -1,6 +1,6 @@
 # Agent instructions
 
-This repo uses **LogicBoard**: a local whiteboard with one board per feature, stored in `.logicboard/`. You update it through the `logicboard` MCP server (`npx logicboard mcp`), and the person reviews your change there as a picture.
+This repo uses **LogicBoard**: a local whiteboard with one board per feature, stored in `.logicboard/`. You update it through the `logicboard` MCP server (`npx logicboard mcp`, or `npx logicboard mcp --server <url>` for a team's account server), and the person reviews your change there as a picture.
 
 ## Rules for every coding agent
 

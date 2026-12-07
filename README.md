@@ -115,6 +115,42 @@ It prints a link such as `http://build-box:4317/?token=…`. Share it once: open
 - **Jira links**: set `"jiraBaseUrl": "https://<your-site>.atlassian.net"` in `.logicboard/config.json` and the board's Jira key in the top bar opens the issue. Read-only: no Jira API calls, no credentials.
 - Writes still go to the files in `.logicboard/`; commit them as usual. The token is sent over plain HTTP, so keep the server on a trusted network or behind a TLS proxy (see [`docs/ISSUES.md`](docs/ISSUES.md)).
 
+## Run a team server (accounts)
+
+For a team that wants accounts instead of one shared token: people sign up, create teams, invite each other with a link, and every board lives in one database on the server.
+
+```bash
+logicboard serve --data /srv/logicboard          # database: /srv/logicboard/logicboard.db
+logicboard serve --data /srv/logicboard --no-open-signup   # only invite links can create accounts
+```
+
+- **The first account** you create becomes the server's admin. It starts with a team of its own.
+- **Invite**: sidebar → **Team** → **Create invite link** (optionally for one email, as member or owner). The link is valid for 7 days and works once; send it in Slack or WhatsApp. Opening it leads to sign up or sign in, then into the team.
+- **Roles**: owners invite, change roles, remove members and make **password reset links** (there is no email sending); members edit boards. A person can be in several teams: switch with the team menu in the sidebar.
+- **History**: every save is a version. **History** in the top bar opens a slider; each version shows read-only, with badges for what changed since the version before.
+- **Change sets are credited**: the review bar shows "Sara · via claude-code".
+
+**Agents.** Sign your computer in once, then connect the agent with no token in its config:
+
+```bash
+npx logicboard login https://board.example.com    # shows a code; approve it in the browser
+claude mcp add logicboard -- npx logicboard mcp --server https://board.example.com
+```
+
+The token is saved in `~/.config/logicboard/credentials.json` (yours only) and listed in **Account** settings, where you can revoke it; `logicboard logout <url>` does the same. For CI or other tools, create a **personal API token** in Account settings and send `Authorization: Bearer lbp_…` (MCP over HTTP at `/mcp`, or env `LOGICBOARD_API_TOKEN`). Add `--team <id>` when you are in several teams.
+
+**Repo ↔ server.** `logicboard push --server <url>` copies the repo's boards (with images) to your team; `logicboard pull --server <url>` writes the team's boards into `.logicboard/` for a PR or a backup. Same board id: replaced. Running `logicboard` in a repo without `--server` works exactly as before, with files and no accounts.
+
+**HTTPS and backups.** The server speaks plain HTTP on `127.0.0.1:4317` by default; put a proxy with TLS in front. With [Caddy](https://caddyserver.com):
+
+```
+board.example.com {
+  reverse_proxy 127.0.0.1:4317
+}
+```
+
+Cookies get `Secure` behind HTTPS. Back up while it runs with `sqlite3 /srv/logicboard/logicboard.db ".backup /backups/logicboard.db"` (or stop it and copy the folder). Node 22.5 or newer is needed (built-in SQLite).
+
 ## What is stored where
 
 ```
@@ -125,6 +161,8 @@ It prints a link such as `http://build-box:4317/?token=…`. Share it once: open
   boards/<board>/assets/       # pasted images
   boards/<board>/changesets/   # one file per AI change set (what changed, by which agent)
 ```
+
+On an account server the same documents are rows of `<data>/logicboard.db` (one set per team, plus every saved version), next to users, teams, invites, sessions and API tokens. Passwords are scrypt hashes; session, invite, reset and API tokens are stored only as SHA-256 hashes.
 
 Files are stable, sorted JSON, so they diff and review well in PRs. Edit them by hand or `git pull`: the open browser updates by itself. `.logicboard/.runtime.json` and `.logicboard/exports/` are local only (gitignored).
 

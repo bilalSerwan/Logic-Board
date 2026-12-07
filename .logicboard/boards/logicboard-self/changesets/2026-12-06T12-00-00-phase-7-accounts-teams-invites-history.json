@@ -1,0 +1,479 @@
+{
+  "id": "2026-12-06T12-00-00-phase-7-accounts-teams-invites-history",
+  "boardId": "logicboard-self",
+  "title": "Phase 7: accounts, teams, invites, history",
+  "author": "ai",
+  "client": "claude-code",
+  "startedAt": "2026-12-06T12:00:00.000Z",
+  "ops": [
+    {
+      "op": "update",
+      "target": "card",
+      "id": "s1",
+      "before": {
+        "id": "s1",
+        "type": "screen",
+        "name": "Board",
+        "elements": [
+          {
+            "name": "sidebar"
+          },
+          {
+            "name": "topBar"
+          },
+          {
+            "name": "reLayoutButton"
+          },
+          {
+            "name": "canvas"
+          },
+          {
+            "name": "inspector"
+          },
+          {
+            "name": "reviewModeButton"
+          },
+          {
+            "name": "reviewBar"
+          },
+          {
+            "name": "exportMenu"
+          },
+          {
+            "name": "codeSection"
+          },
+          {
+            "name": "people"
+          },
+          {
+            "name": "searchResults"
+          },
+          {
+            "name": "templatePicker"
+          },
+          {
+            "name": "rejectButton"
+          },
+          {
+            "name": "copyAsPrompt"
+          },
+          {
+            "name": "screenshot"
+          }
+        ]
+      },
+      "after": {
+        "id": "s1",
+        "status": "changed",
+        "type": "screen",
+        "name": "Board",
+        "elements": [
+          {
+            "name": "sidebar"
+          },
+          {
+            "name": "topBar"
+          },
+          {
+            "name": "reLayoutButton"
+          },
+          {
+            "name": "canvas"
+          },
+          {
+            "name": "inspector"
+          },
+          {
+            "name": "reviewModeButton"
+          },
+          {
+            "name": "reviewBar"
+          },
+          {
+            "name": "exportMenu"
+          },
+          {
+            "name": "codeSection"
+          },
+          {
+            "name": "people"
+          },
+          {
+            "name": "searchResults"
+          },
+          {
+            "name": "templatePicker"
+          },
+          {
+            "name": "rejectButton"
+          },
+          {
+            "name": "copyAsPrompt"
+          },
+          {
+            "name": "screenshot"
+          },
+          {
+            "name": "teamSwitcher",
+            "status": "new"
+          },
+          {
+            "name": "historySlider",
+            "status": "new"
+          }
+        ]
+      },
+      "at": "2026-12-06T12:00:00.000Z"
+    },
+    {
+      "op": "add",
+      "target": "card",
+      "id": "c5",
+      "after": {
+        "id": "c5",
+        "status": "new",
+        "type": "contract",
+        "method": "POST",
+        "endpoint": "/api/auth/signup",
+        "fields": [
+          {
+            "name": "email",
+            "type": "string",
+            "nullable": false,
+            "status": "new"
+          },
+          {
+            "name": "name",
+            "type": "string",
+            "nullable": false,
+            "status": "new"
+          },
+          {
+            "name": "password",
+            "type": "string",
+            "nullable": false,
+            "status": "new"
+          },
+          {
+            "name": "invite",
+            "type": "string",
+            "nullable": true,
+            "status": "new"
+          }
+        ],
+        "description": "First account is the admin; an invite link joins its team."
+      },
+      "at": "2026-12-06T12:00:00.000Z"
+    },
+    {
+      "op": "add",
+      "target": "card",
+      "id": "c6",
+      "after": {
+        "id": "c6",
+        "status": "new",
+        "type": "contract",
+        "method": "POST",
+        "endpoint": "/api/team/invites",
+        "fields": [
+          {
+            "name": "email",
+            "type": "string",
+            "nullable": true,
+            "status": "new"
+          },
+          {
+            "name": "role",
+            "type": "owner | member",
+            "nullable": false,
+            "status": "new"
+          },
+          {
+            "name": "url",
+            "type": "string",
+            "nullable": false,
+            "status": "new"
+          }
+        ],
+        "description": "Invite link: 7 days, one use, optionally for one email."
+      },
+      "at": "2026-12-06T12:00:00.000Z"
+    },
+    {
+      "op": "add",
+      "target": "card",
+      "id": "c7",
+      "after": {
+        "id": "c7",
+        "status": "new",
+        "type": "contract",
+        "method": "GET",
+        "endpoint": "/api/boards/:id/history",
+        "fields": [
+          {
+            "name": "versions",
+            "type": "{rev, at}[]",
+            "nullable": false,
+            "status": "new"
+          }
+        ]
+      },
+      "at": "2026-12-06T12:00:00.000Z"
+    },
+    {
+      "op": "add",
+      "target": "card",
+      "id": "s2",
+      "after": {
+        "id": "s2",
+        "status": "new",
+        "type": "screen",
+        "name": "SignIn",
+        "elements": [
+          {
+            "name": "email",
+            "status": "new"
+          },
+          {
+            "name": "password",
+            "status": "new"
+          },
+          {
+            "name": "inviteBanner",
+            "status": "new"
+          }
+        ]
+      },
+      "at": "2026-12-06T12:00:00.000Z"
+    },
+    {
+      "op": "add",
+      "target": "card",
+      "id": "st3",
+      "after": {
+        "id": "st3",
+        "status": "new",
+        "type": "state",
+        "name": "database",
+        "keys": [
+          {
+            "name": "users",
+            "status": "new"
+          },
+          {
+            "name": "teams",
+            "status": "new"
+          },
+          {
+            "name": "memberships",
+            "status": "new"
+          },
+          {
+            "name": "invites",
+            "status": "new"
+          },
+          {
+            "name": "sessions",
+            "status": "new"
+          },
+          {
+            "name": "api_tokens",
+            "status": "new"
+          },
+          {
+            "name": "documents",
+            "status": "new"
+          },
+          {
+            "name": "document_versions",
+            "status": "new"
+          }
+        ]
+      },
+      "at": "2026-12-06T12:00:00.000Z"
+    },
+    {
+      "op": "add",
+      "target": "card",
+      "id": "f18",
+      "after": {
+        "id": "f18",
+        "status": "new",
+        "type": "function",
+        "name": "registerAccounts",
+        "file": "packages/server/src/accounts/http.ts",
+        "symbol": "registerAccounts",
+        "description": "Every API, WebSocket and MCP request → a person and one of their teams' boards."
+      },
+      "at": "2026-12-06T12:00:00.000Z"
+    },
+    {
+      "op": "add",
+      "target": "card",
+      "id": "f19",
+      "after": {
+        "id": "f19",
+        "status": "new",
+        "type": "function",
+        "name": "SqliteBackend",
+        "file": "packages/server/src/accounts/db.ts",
+        "symbol": "SqliteBackend",
+        "description": "A team's .logicboard/ in the database, with a version per save."
+      },
+      "at": "2026-12-06T12:00:00.000Z"
+    },
+    {
+      "op": "add",
+      "target": "card",
+      "id": "f20",
+      "after": {
+        "id": "f20",
+        "status": "new",
+        "type": "function",
+        "name": "login",
+        "file": "packages/server/src/credentials.ts",
+        "symbol": "login",
+        "description": "logicboard login: code in the terminal, approve in the browser, token saved."
+      },
+      "at": "2026-12-06T12:00:00.000Z"
+    },
+    {
+      "op": "add",
+      "target": "card",
+      "id": "r7",
+      "after": {
+        "id": "r7",
+        "status": "new",
+        "type": "rule",
+        "text": "Members see only their own teams' boards",
+        "condition": "membership(user, team) required on every request",
+        "affects": [
+          "s1.teamSwitcher"
+        ]
+      },
+      "at": "2026-12-06T12:00:00.000Z"
+    },
+    {
+      "op": "add",
+      "target": "card",
+      "id": "r8",
+      "after": {
+        "id": "r8",
+        "status": "new",
+        "type": "rule",
+        "text": "The last owner cannot leave or step down",
+        "affects": []
+      },
+      "at": "2026-12-06T12:00:00.000Z"
+    },
+    {
+      "op": "add",
+      "target": "card",
+      "id": "d7",
+      "after": {
+        "id": "d7",
+        "status": "new",
+        "type": "decision",
+        "text": "SQLite built into Node, one file per server",
+        "reason": "No new dependency and easy backups; Postgres can come behind the same StoreBackend.",
+        "date": "2026-12-06",
+        "by": "ai"
+      },
+      "at": "2026-12-06T12:00:00.000Z"
+    },
+    {
+      "op": "add",
+      "target": "card",
+      "id": "d8",
+      "after": {
+        "id": "d8",
+        "status": "new",
+        "type": "decision",
+        "text": "Invite and reset links instead of email",
+        "reason": "No mail server to set up; owners share links in Slack or WhatsApp.",
+        "date": "2026-12-06",
+        "by": "ai"
+      },
+      "at": "2026-12-06T12:00:00.000Z"
+    },
+    {
+      "op": "add",
+      "target": "link",
+      "id": "l37",
+      "after": {
+        "id": "l37",
+        "from": "r7",
+        "to": "s1.teamSwitcher",
+        "type": "decides",
+        "status": "new"
+      },
+      "at": "2026-12-06T12:00:00.000Z"
+    },
+    {
+      "op": "add",
+      "target": "link",
+      "id": "l38",
+      "after": {
+        "id": "l38",
+        "from": "c5.invite",
+        "to": "s2.inviteBanner",
+        "type": "displays",
+        "status": "new"
+      },
+      "at": "2026-12-06T12:00:00.000Z"
+    },
+    {
+      "op": "add",
+      "target": "link",
+      "id": "l39",
+      "after": {
+        "id": "l39",
+        "from": "c7.versions",
+        "to": "s1.historySlider",
+        "type": "displays",
+        "status": "new"
+      },
+      "at": "2026-12-06T12:00:00.000Z"
+    },
+    {
+      "op": "add",
+      "target": "link",
+      "id": "l40",
+      "after": {
+        "id": "l40",
+        "from": "f18",
+        "to": "st3",
+        "type": "uses",
+        "status": "new"
+      },
+      "at": "2026-12-06T12:00:00.000Z"
+    },
+    {
+      "op": "add",
+      "target": "link",
+      "id": "l41",
+      "after": {
+        "id": "l41",
+        "from": "f19",
+        "to": "st3",
+        "type": "uses",
+        "status": "new"
+      },
+      "at": "2026-12-06T12:00:00.000Z"
+    },
+    {
+      "op": "add",
+      "target": "link",
+      "id": "l42",
+      "after": {
+        "id": "l42",
+        "from": "f18",
+        "to": "c6",
+        "type": "uses",
+        "status": "new"
+      },
+      "at": "2026-12-06T12:00:00.000Z"
+    }
+  ],
+  "endedAt": "2026-12-06T12:00:00.000Z"
+}

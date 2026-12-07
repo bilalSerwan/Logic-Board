@@ -69,7 +69,6 @@
     },
     {
       "id": "c3",
-      "status": "changed",
       "type": "contract",
       "method": "GET",
       "endpoint": "/ws",
@@ -117,8 +116,7 @@
         {
           "name": "reject",
           "type": "ids",
-          "nullable": true,
-          "status": "new"
+          "nullable": true
         }
       ],
       "description": "WebSocket: live snapshots out, inspector edits and drags in."
@@ -260,15 +258,20 @@
           "name": "templatePicker"
         },
         {
-          "name": "rejectButton",
+          "name": "rejectButton"
+        },
+        {
+          "name": "copyAsPrompt"
+        },
+        {
+          "name": "screenshot"
+        },
+        {
+          "name": "teamSwitcher",
           "status": "new"
         },
         {
-          "name": "copyAsPrompt",
-          "status": "new"
-        },
-        {
-          "name": "screenshot",
+          "name": "historySlider",
           "status": "new"
         }
       ]
@@ -437,7 +440,6 @@
     },
     {
       "id": "f15",
-      "status": "new",
       "type": "function",
       "name": "boardToPrompt",
       "file": "packages/core/src/export/prompt.ts",
@@ -446,7 +448,6 @@
     },
     {
       "id": "f16",
-      "status": "new",
       "type": "function",
       "name": "rejectPlan",
       "file": "packages/core/src/ops/reject.ts",
@@ -455,7 +456,6 @@
     },
     {
       "id": "f17",
-      "status": "new",
       "type": "function",
       "name": "attachScreenshot",
       "file": "packages/web/src/state/screenshots.ts",
@@ -464,7 +464,6 @@
     },
     {
       "id": "r6",
-      "status": "new",
       "type": "rule",
       "text": "Reject restores exactly what was reviewed before the AI change",
       "condition": "first clean `before`, walking the item's ops back",
@@ -474,10 +473,208 @@
     },
     {
       "id": "d6",
-      "status": "new",
       "type": "decision",
       "text": "Board history waits for the server database (Phase 7)",
       "reason": "Boards move to the server; versions saved there replace git as the source of history.",
+      "date": "2026-12-06",
+      "by": "ai"
+    },
+    {
+      "id": "c5",
+      "status": "new",
+      "type": "contract",
+      "method": "POST",
+      "endpoint": "/api/auth/signup",
+      "fields": [
+        {
+          "name": "email",
+          "type": "string",
+          "nullable": false,
+          "status": "new"
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "nullable": false,
+          "status": "new"
+        },
+        {
+          "name": "password",
+          "type": "string",
+          "nullable": false,
+          "status": "new"
+        },
+        {
+          "name": "invite",
+          "type": "string",
+          "nullable": true,
+          "status": "new"
+        }
+      ],
+      "description": "First account is the admin; an invite link joins its team."
+    },
+    {
+      "id": "c6",
+      "status": "new",
+      "type": "contract",
+      "method": "POST",
+      "endpoint": "/api/team/invites",
+      "fields": [
+        {
+          "name": "email",
+          "type": "string",
+          "nullable": true,
+          "status": "new"
+        },
+        {
+          "name": "role",
+          "type": "owner | member",
+          "nullable": false,
+          "status": "new"
+        },
+        {
+          "name": "url",
+          "type": "string",
+          "nullable": false,
+          "status": "new"
+        }
+      ],
+      "description": "Invite link: 7 days, one use, optionally for one email."
+    },
+    {
+      "id": "c7",
+      "status": "new",
+      "type": "contract",
+      "method": "GET",
+      "endpoint": "/api/boards/:id/history",
+      "fields": [
+        {
+          "name": "versions",
+          "type": "{rev, at}[]",
+          "nullable": false,
+          "status": "new"
+        }
+      ]
+    },
+    {
+      "id": "s2",
+      "status": "new",
+      "type": "screen",
+      "name": "SignIn",
+      "elements": [
+        {
+          "name": "email",
+          "status": "new"
+        },
+        {
+          "name": "password",
+          "status": "new"
+        },
+        {
+          "name": "inviteBanner",
+          "status": "new"
+        }
+      ]
+    },
+    {
+      "id": "st3",
+      "status": "new",
+      "type": "state",
+      "name": "database",
+      "keys": [
+        {
+          "name": "users",
+          "status": "new"
+        },
+        {
+          "name": "teams",
+          "status": "new"
+        },
+        {
+          "name": "memberships",
+          "status": "new"
+        },
+        {
+          "name": "invites",
+          "status": "new"
+        },
+        {
+          "name": "sessions",
+          "status": "new"
+        },
+        {
+          "name": "api_tokens",
+          "status": "new"
+        },
+        {
+          "name": "documents",
+          "status": "new"
+        },
+        {
+          "name": "document_versions",
+          "status": "new"
+        }
+      ]
+    },
+    {
+      "id": "f18",
+      "status": "new",
+      "type": "function",
+      "name": "registerAccounts",
+      "file": "packages/server/src/accounts/http.ts",
+      "symbol": "registerAccounts",
+      "description": "Every API, WebSocket and MCP request → a person and one of their teams' boards."
+    },
+    {
+      "id": "f19",
+      "status": "new",
+      "type": "function",
+      "name": "SqliteBackend",
+      "file": "packages/server/src/accounts/db.ts",
+      "symbol": "SqliteBackend",
+      "description": "A team's .logicboard/ in the database, with a version per save."
+    },
+    {
+      "id": "f20",
+      "status": "new",
+      "type": "function",
+      "name": "login",
+      "file": "packages/server/src/credentials.ts",
+      "symbol": "login",
+      "description": "logicboard login: code in the terminal, approve in the browser, token saved."
+    },
+    {
+      "id": "r7",
+      "status": "new",
+      "type": "rule",
+      "text": "Members see only their own teams' boards",
+      "condition": "membership(user, team) required on every request",
+      "affects": [
+        "s1.teamSwitcher"
+      ]
+    },
+    {
+      "id": "r8",
+      "status": "new",
+      "type": "rule",
+      "text": "The last owner cannot leave or step down",
+      "affects": []
+    },
+    {
+      "id": "d7",
+      "status": "new",
+      "type": "decision",
+      "text": "SQLite built into Node, one file per server",
+      "reason": "No new dependency and easy backups; Postgres can come behind the same StoreBackend.",
+      "date": "2026-12-06",
+      "by": "ai"
+    },
+    {
+      "id": "d8",
+      "status": "new",
+      "type": "decision",
+      "text": "Invite and reset links instead of email",
+      "reason": "No mail server to set up; owners share links in Slack or WhatsApp.",
       "date": "2026-12-06",
       "by": "ai"
     }
@@ -667,41 +864,77 @@
       "id": "l31",
       "from": "r6",
       "to": "s1.rejectButton",
-      "type": "decides",
-      "status": "new"
+      "type": "decides"
     },
     {
       "id": "l32",
       "from": "s1.rejectButton",
       "to": "f16",
-      "type": "calls",
-      "status": "new"
+      "type": "calls"
     },
     {
       "id": "l33",
       "from": "s1.copyAsPrompt",
       "to": "f15",
-      "type": "calls",
-      "status": "new"
+      "type": "calls"
     },
     {
       "id": "l34",
       "from": "s1.screenshot",
       "to": "f17",
-      "type": "calls",
-      "status": "new"
+      "type": "calls"
     },
     {
       "id": "l35",
       "from": "f16",
       "to": "st1",
-      "type": "uses",
-      "status": "new"
+      "type": "uses"
     },
     {
       "id": "l36",
       "from": "f16",
       "to": "c3",
+      "type": "uses"
+    },
+    {
+      "id": "l37",
+      "from": "r7",
+      "to": "s1.teamSwitcher",
+      "type": "decides",
+      "status": "new"
+    },
+    {
+      "id": "l38",
+      "from": "c5.invite",
+      "to": "s2.inviteBanner",
+      "type": "displays",
+      "status": "new"
+    },
+    {
+      "id": "l39",
+      "from": "c7.versions",
+      "to": "s1.historySlider",
+      "type": "displays",
+      "status": "new"
+    },
+    {
+      "id": "l40",
+      "from": "f18",
+      "to": "st3",
+      "type": "uses",
+      "status": "new"
+    },
+    {
+      "id": "l41",
+      "from": "f19",
+      "to": "st3",
+      "type": "uses",
+      "status": "new"
+    },
+    {
+      "id": "l42",
+      "from": "f18",
+      "to": "c6",
       "type": "uses",
       "status": "new"
     }
@@ -716,13 +949,13 @@
     }
   ],
   "seq": {
-    "c": 4,
-    "st": 2,
-    "f": 17,
-    "s": 1,
-    "r": 6,
-    "l": 36,
-    "d": 6,
+    "c": 7,
+    "st": 3,
+    "f": 20,
+    "s": 2,
+    "r": 8,
+    "l": 42,
+    "d": 8,
     "n": 1
   },
   "updatedAt": "2026-12-06T12:00:00.000Z"

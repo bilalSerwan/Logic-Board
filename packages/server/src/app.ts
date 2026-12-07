@@ -4,7 +4,7 @@ import fastifyStatic from '@fastify/static';
 import fastifyWebsocket from '@fastify/websocket';
 import { LogicBoardError, type BoardStore } from '@logicboard/core';
 import Fastify, { type FastifyInstance } from 'fastify';
-import { registerAccounts, type HostedOptions } from './accounts/http.js';
+import type { HostedOptions } from './accounts/http.js';
 import { registerAuth } from './auth.js';
 import { registerRoutes } from './http/routes.js';
 import { registerMcp } from './mcp/http.js';
@@ -58,6 +58,8 @@ export async function buildApp(opts: AppOptions): Promise<{
   let closeWorkspaces: () => Promise<void>;
   let closeAll: () => void;
   if (opts.hosted) {
+    // Loaded only for the account server: local mode never touches node:sqlite.
+    const { registerAccounts } = await import('./accounts/http.js');
     const hosted = registerAccounts(app, { ...opts.hosted, ...(opts.url ? { url: opts.url } : {}) });
     closeWorkspaces = hosted.close;
     closeAll = hosted.closeAll;

@@ -83,3 +83,12 @@ claude mcp add logicboard -- npx logicboard mcp
 ```
 
 `logicboard mcp` speaks MCP over stdio and starts the board server for the current repo if it is not running. The person opens the board with `npx logicboard`.
+
+**Team on an account server** (`logicboard serve`): boards live on the server, per team. Sign in once, then point the bridge at it:
+
+```bash
+npx logicboard login https://board.example.com
+claude mcp add logicboard -- npx logicboard mcp --server https://board.example.com
+```
+
+The same tools work; your change sets are credited to the signed-in person ("Sara · via claude-code"). Without a browser, use a personal API token from Account settings in `LOGICBOARD_API_TOKEN`.

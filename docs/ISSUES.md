@@ -47,3 +47,14 @@ You asked me to log issues for the end instead of stopping. None of these block 
 26. **"Copy as prompt" needs clipboard permission**, which browsers only give on `http://localhost` / `127.0.0.1` or HTTPS. On a team server over plain HTTP, use `logicboard export <board> --format prompt` or MCP `export_board format=prompt` instead.
 27. **History (FR-21) moved to Phase 7**, because boards move to the server's database there.
 
+## Phase 7 (accounts, teams, history)
+
+28. **Needs Node 22.5 or newer for `logicboard serve`** (built-in SQLite). Node prints no warning: LogicBoard hides only the "SQLite is experimental" one. Local mode still runs on any Node 22.
+29. **Every save keeps a version, with no clean-up yet.** A busy board grows the database by its size per save (layout too). Fine for months of normal use; a "keep the last N days" setting is a small follow-up.
+30. **No email.** Forgot-password works through a reset link from an owner or the admin. The admin has no screen of their own yet (no user list across teams); they act as owner in their teams.
+31. **A removed member's open tab closes and then keeps trying to reconnect** (shown as "Reconnecting…") until they reload and see they are out of that team.
+32. **Free drawings in history**: a version shows the drawings saved at that time. Images removed later still show, because asset files are not versioned.
+33. **Device login codes are in memory**: a server restart during `logicboard login` means running it again.
+34. **Exports on the account server** (`export_board`, `/api/boards/:id/export`) are written under `<data>/teams/<team>/.logicboard/exports/` on the server. Agents should use the returned content (`format=prompt` / `md`) or the browser's Export menu.
+35. **Sign-in rate limit is per server process** (10 failures per email or address per 15 minutes); it resets when the server restarts.
+
