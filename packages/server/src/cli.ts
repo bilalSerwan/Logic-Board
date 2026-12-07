@@ -21,6 +21,10 @@ Usage
                                                       (uses your login, or env LOGICBOARD_API_TOKEN)
   logicboard login <url>                              Sign this computer in to an account server (approve in the browser)
   logicboard logout <url>                             Sign out and revoke this computer's token
+  logicboard push --server <url> [--team <id>] [board …]
+                                                      Copy this repo's boards to a team (same id: replaced)
+  logicboard pull --server <url> [--team <id>] [board …]
+                                                      Copy a team's boards into this repo's .logicboard/
   logicboard export <board> [--format md|prompt|png|svg|excalidraw] [--cwd <dir>]
                                                       Export a board to .logicboard/exports/ (default md;
                                                       prompt = text to paste into any AI chat;
@@ -85,7 +89,7 @@ export function parseArgs(argv: string[]): CliArgs {
     else if (
       args.command === 'start' &&
       args.positional.length === 0 &&
-      ['init', 'mcp', 'export', 'start', 'serve', 'login', 'logout'].includes(arg)
+      ['init', 'mcp', 'export', 'start', 'serve', 'login', 'logout', 'push', 'pull'].includes(arg)
     )
       args.command = arg;
     else args.positional.push(arg);
@@ -338,6 +342,18 @@ export async function main(argv = process.argv.slice(2)): Promise<void> {
     }
     case 'serve':
       return serve(args);
+    case 'push':
+    case 'pull': {
+      if (!args.server)
+        throw new Error(`Usage: logicboard ${args.command} --server <url> [--team <id>] [board …]`);
+      const remote = await import('./sync-remote.js');
+      await remote[args.command](findRoot(args.cwd), {
+        server: args.server,
+        team: args.team,
+        boards: args.positional,
+      });
+      return;
+    }
     case 'export':
       await exportCommand(findRoot(args.cwd), args.positional[0], args.format ?? 'md');
       return;

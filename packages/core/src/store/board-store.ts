@@ -611,6 +611,41 @@ export class BoardStore {
     return { mimeType, path: `assets/${name}` };
   }
 
+  /** Names of the board's saved images (assets/). */
+  async listAssets(id: string): Promise<string[]> {
+    this.get(id);
+    return this.backend.list(`boards/${id}/assets`, 'files');
+  }
+
+  /**
+   * Put a whole board in this workspace (logicboard push / pull): a new board, or a replacement
+   * of the board with the same id. Change sets are not copied; they stay where they were made.
+   */
+  async importBoard(input: {
+    board: unknown;
+    layout: unknown;
+    assets?: Record<string, Uint8Array>;
+  }): Promise<Board> {
+    const board = parseValue(Board, input.board, 'board');
+    const layout = parseValue(Layout, input.layout ?? { schemaVersion: SCHEMA_VERSION }, 'layout');
+    const problems = validateBoard(board);
+    if (problems.length) throw new LogicBoardError('INVALID', problems.join('\n'));
+    for (const name of Object.keys(input.assets ?? {}))
+      if (!/^[A-Za-z0-9_-]+\.[a-z0-9]+$/.test(name))
+        throw new LogicBoardError('INVALID', `Asset name "${name}" is not allowed.`);
+    for (const [name, bytes] of Object.entries(input.assets ?? {}))
+      await this.backend.write(`boards/${board.id}/assets/${name}`, bytes);
+    const existed = this.entries.has(board.id);
+    const rev = (this.entries.get(board.id)?.rev ?? 0) + 1;
+    this.errors.delete(board.id);
+    this.entries.set(board.id, { board, layout, rev });
+    this.markDirty(board.id, { board: true, layout: true });
+    await this.flush(board.id);
+    this.emit({ type: 'board', boardId: board.id, rev, source: 'api' });
+    if (!existed) this.emit({ type: 'list' });
+    return board;
+  }
+
   /** An image from the board's assets, or undefined when the name is unsafe or unknown. */
   async readAsset(id: string, name: string): Promise<Uint8Array | undefined> {
     if (!/^[A-Za-z0-9_-]+\.[a-z0-9]+$/.test(name) || !this.entries.has(id)) return undefined;

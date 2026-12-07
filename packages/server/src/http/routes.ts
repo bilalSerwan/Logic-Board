@@ -44,6 +44,11 @@ function parseBody<T>(schema: z.ZodType<T>, body: unknown): T {
 }
 
 const ExportBody = z.object({ format: z.enum(EXPORT_FORMATS) });
+const BundleBody = z.object({
+  board: z.record(z.string(), z.unknown()),
+  layout: z.unknown(),
+  assets: z.record(z.string(), z.string()).default({}),
+});
 
 /** Board routes. Each request works on its own workspace (the repo, or the signed-in team). */
 export function registerRoutes(app: FastifyInstance): void {
@@ -137,6 +142,35 @@ export function registerRoutes(app: FastifyInstance): void {
     const { board, rev } = store.updateMeta(req.params.id, patch);
     return { board, rev };
   });
+
+  // A whole board with its images, for logicboard push / pull.
+  app.get<{ Params: { id: string } }>('/api/boards/:id/bundle', async (req) => {
+    const { store } = workspaceOf(req);
+    const { board, layout } = store.get(req.params.id);
+    const assets: Record<string, string> = {};
+    for (const name of await store.listAssets(req.params.id)) {
+      const bytes = await store.readAsset(req.params.id, name);
+      if (bytes) assets[name] = Buffer.from(bytes).toString('base64');
+    }
+    return { board, layout, assets };
+  });
+
+  app.put<{ Params: { id: string } }>(
+    '/api/boards/:id/bundle',
+    { bodyLimit: 50 * 1024 * 1024 },
+    async (req) => {
+      const { store } = workspaceOf(req);
+      const body = parseBody(BundleBody, req.body);
+      if ((body.board as { id?: unknown }).id !== req.params.id)
+        throw new LogicBoardError('INVALID', 'The board id in the body does not match the address.');
+      if (!(await store.exists())) await store.init();
+      const assets = Object.fromEntries(
+        Object.entries(body.assets).map(([name, b64]) => [name, Buffer.from(b64, 'base64')]),
+      );
+      const board = await store.importBoard({ board: body.board, layout: body.layout, assets });
+      return { id: board.id, title: board.title };
+    },
+  );
 
   // Board history (FR-21): every saved version, on servers whose storage keeps them.
   app.get<{ Params: { id: string } }>('/api/boards/:id/history', async (req) => {
