@@ -138,7 +138,7 @@ function renderLinks(board: Board, layout: Layout, ctx: RenderContext): Skeleton
         {
           strokeColor: removed && ctx.badges ? t.status.removed.solid : from.accent,
           strokeStyle: link.type === 'note-on' || removed ? 'dashed' : 'solid',
-          opacity: removed ? 50 : 100,
+          opacity: removed ? 50 : ctx.review && !status ? 25 : 100,
         },
         status ? `${link.type} · ${status.toUpperCase()}` : link.type,
         { cardId: link.id, sub: link.id },
@@ -160,7 +160,7 @@ function renderLinks(board: Board, layout: Layout, ctx: RenderContext): Skeleton
           strokeColor: t.accent.note.stroke,
           strokeStyle: 'dashed',
           strokeWidth: 1,
-          opacity: note.resolved ? 50 : 100,
+          opacity: ctx.review && !note.status ? 25 : note.resolved ? 50 : 100,
         },
         undefined,
         { cardId: note.id, sub: 'note-on' },

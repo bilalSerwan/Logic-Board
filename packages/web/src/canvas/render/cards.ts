@@ -16,6 +16,34 @@ type Shown = 'new' | 'changed' | 'removed';
 const shown = (s: Status | undefined, ctx: RenderContext): Shown | undefined =>
   ctx.badges && s && s !== 'unchanged' ? s : undefined;
 
+/** Opacity of a card or note: removed ones are faded; in review mode unchanged ones are dimmed. */
+export const DIMMED = 25;
+function opacityOf(status: Status | undefined, ctx: RenderContext, normal = 100): number {
+  if (status === 'removed') return 60;
+  if (ctx.review && (!status || status === 'unchanged')) return DIMMED;
+  return normal;
+}
+
+/** "homeTitle: string → number" in review mode, while the change is unreviewed. */
+const diffType = (ctx: RenderContext, type: string, was: string | undefined) =>
+  ctx.review && was !== undefined && was !== type ? `${was || '∅'} → ${type}` : type;
+
+/**
+ * Cut a row label to fit. For "name: was → now" the old value is shortened first, then the name,
+ * so the new value stays readable.
+ */
+function fitDiff(label: string, max: number): string {
+  const at = label.lastIndexOf(' → ');
+  if (at < 0 || label.length <= max) return cut(label, max);
+  const tail = label.slice(at);
+  const colon = label.indexOf(': ');
+  const name = colon >= 0 && colon < at ? label.slice(0, colon + 2) : '';
+  const was = label.slice(name.length, at);
+  const room = max - tail.length - name.length;
+  if (room >= 2) return name + cut(was, room) + tail;
+  return tail.length + 4 > max ? cut(label, max) : cut(name.trimEnd(), max - tail.length) + tail;
+}
+
 /** Builds the elements of one card, all in one group and tagged with customData.lb. */
 class CardBuilder {
   readonly out: Skeleton[] = [];
@@ -183,7 +211,7 @@ function rows(
       tag,
     );
     const badgeRoom = status ? Math.round(status.length * 10 * 0.68 + 12) + 10 : 0;
-    const label = cut(item.label, charsFor(rowW - 16 - badgeRoom, 14, font));
+    const label = fitDiff(item.label, charsFor(rowW - 16 - badgeRoom, 14, font));
     b.text(
       `${rowId}:text`,
       x + inset + 8,
@@ -197,6 +225,17 @@ function rows(
       tag,
     );
     if (status) b.badge(`${rowId}:badge`, status, x + w - inset - 6, ry + 5, tag);
+    // Struck through: removed, waiting for review.
+    if (status === 'removed') {
+      const textW = Math.min(rowW - 16 - badgeRoom, label.length * 14 * (font === 'code' ? 0.6 : 0.52));
+      b.rect(
+        `${rowId}:strike`,
+        { x: x + inset + 6, y: ry + 13, w: textW + 4, h: 1.5 },
+        { strokeColor: 'transparent', backgroundColor: b.t.status.removed.solid },
+        tag,
+        { locked: true },
+      );
+    }
   });
 }
 
@@ -208,7 +247,7 @@ function cardBadge(b: CardBuilder, status: Status | undefined) {
 export function renderCard(card: Card, pos: { x: number; y: number }, ctx: RenderContext): Skeleton[] {
   const g = cardGeometry(card);
   const box = { x: pos.x, y: pos.y, w: g.w, h: g.h };
-  const b = new CardBuilder(card.id, box, ctx, card.status === 'removed' ? 60 : 100);
+  const b = new CardBuilder(card.id, box, ctx, opacityOf(card.status, ctx));
   const t = ctx.tokens;
   const { x, y, w, h } = box;
   const M = METRICS;
@@ -245,7 +284,7 @@ export function renderCard(card: Card, pos: { x: number; y: number }, ctx: Rende
         b,
         card.fields.map((f) => ({
           name: f.name,
-          label: `${f.name}: ${f.type}${f.nullable ? '?' : ''}`,
+          label: `${f.name}: ${diffType(ctx, `${f.type}${f.nullable ? '?' : ''}`, f.was)}`,
           status: f.status,
         })),
         top,
@@ -281,7 +320,7 @@ export function renderCard(card: Card, pos: { x: number; y: number }, ctx: Rende
         b,
         card.keys.map((k) => ({
           name: k.name,
-          label: k.type ? `${k.name}: ${k.type}` : k.name,
+          label: k.type || k.was ? `${k.name}: ${diffType(ctx, k.type ?? '', k.was)}` : k.name,
           status: k.status,
         })),
         topH + M.headerH,
@@ -438,13 +477,7 @@ export function renderNote(note: Note, pos: { x: number; y: number }, ctx: Rende
   const box = { x: pos.x, y: pos.y, w: g.w, h: g.h };
   const jitter = ((parseInt(note.id.slice(1), 10) * 37) % 21) / 10 - 1; // −1…+1, stable per id
   const angle = ((-2 + jitter) * Math.PI) / 180;
-  const b = new CardBuilder(
-    note.id,
-    box,
-    ctx,
-    note.status === 'removed' ? 60 : note.resolved ? 75 : 100,
-    angle,
-  );
+  const b = new CardBuilder(note.id, box, ctx, opacityOf(note.status, ctx, note.resolved ? 75 : 100), angle);
   const t = ctx.tokens;
   const M = METRICS;
   b.rect(

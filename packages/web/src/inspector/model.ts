@@ -212,9 +212,11 @@ export function overview(board: Board) {
     ]),
   ) as Record<Card['type'], number>;
   const open = board.notes.filter((n) => !n.resolved && n.status !== 'removed');
-  const unreviewed = [...board.cards, ...board.links, ...board.notes].filter(
-    (x) => x.status && x.status !== 'unchanged',
-  ).length;
+  // Cards, links and notes, plus the rows inside cards: the same count as the Review mode button.
+  const pending = (x: { status?: string | undefined }) => !!x.status && x.status !== 'unchanged';
+  const unreviewed =
+    [...board.cards, ...board.links, ...board.notes].filter(pending).length +
+    board.cards.reduce((n, c) => n + rowsOf(c).filter(pending).length, 0);
   return {
     counts,
     links: board.links.length,

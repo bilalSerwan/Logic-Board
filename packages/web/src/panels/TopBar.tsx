@@ -1,12 +1,16 @@
-import { useState } from 'react';
+import type { BrowserExportFormat } from '@logicboard/core/browser';
+import { useEffect, useRef, useState } from 'react';
+import { unreviewedCount } from '../inspector/review';
 import { api } from '../state/api';
-import { attempt, relayout, setTheme, useApp } from '../state/store';
+import { attempt, relayout, setReviewMode, setTheme, showToast, useApp } from '../state/store';
 import { Branch, HalfCircle, Moon, Sun } from './icons';
 
 export function TopBar({ theme }: { theme: 'light' | 'dark' }) {
   const current = useApp((s) => s.current);
   const board = current?.board;
   const [editing, setEditing] = useState(false);
+  const reviewMode = useApp((s) => s.reviewMode);
+  const pending = board ? unreviewedCount(board) : 0;
 
   const commit = async (value: string) => {
     setEditing(false);
@@ -61,12 +65,18 @@ export function TopBar({ theme }: { theme: 'light' | 'dark' }) {
           Re-layout
         </button>
       )}
-      <button className="btn pill" disabled title="Review mode arrives in Phase 3">
-        <HalfCircle /> Review mode
-      </button>
-      <button className="btn" disabled title="Export arrives in Phase 3">
-        Export ▾
-      </button>
+      {board && (
+        <button
+          className={`btn pill${reviewMode ? ' active' : ''}`}
+          aria-pressed={reviewMode}
+          title="Dim what did not change and step through the AI's changes (R)"
+          onClick={() => setReviewMode(!reviewMode)}
+        >
+          <HalfCircle /> Review mode
+          {pending > 0 && <span className="count">{pending}</span>}
+        </button>
+      )}
+      {board && <ExportMenu boardId={board.id} />}
       <button
         className="btn icon"
         title={`Switch to ${theme === 'dark' ? 'light' : 'dark'} theme`}
@@ -76,5 +86,60 @@ export function TopBar({ theme }: { theme: 'light' | 'dark' }) {
         {theme === 'dark' ? <Sun /> : <Moon />}
       </button>
     </header>
+  );
+}
+
+const FORMATS: Array<{ format: BrowserExportFormat | 'md'; label: string; hint: string }> = [
+  { format: 'png', label: 'PNG image', hint: 'for PRs and chat' },
+  { format: 'svg', label: 'SVG image', hint: 'sharp at any size' },
+  { format: 'excalidraw', label: '.excalidraw', hint: 'cards and drawings, opens in Excalidraw' },
+  { format: 'md', label: 'Markdown', hint: 'cards as text, for docs and agents' },
+];
+
+function ExportMenu({ boardId }: { boardId: string }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const close = (e: PointerEvent) => {
+      if (!ref.current?.contains(e.target as Node)) setOpen(false);
+    };
+    window.addEventListener('pointerdown', close);
+    return () => window.removeEventListener('pointerdown', close);
+  }, [open]);
+
+  const run = async (format: BrowserExportFormat | 'md') => {
+    setOpen(false);
+    if (format === 'md') {
+      const a = document.createElement('a');
+      a.href = api.markdownUrl(boardId);
+      a.download = `${boardId}.md`;
+      a.click();
+      return;
+    }
+    try {
+      const { downloadBoardFile } = await import('../canvas/exporter');
+      await downloadBoardFile(boardId, format);
+    } catch (err) {
+      showToast(`Export failed: ${err instanceof Error ? err.message : String(err)}`);
+    }
+  };
+
+  return (
+    <div className="menu-wrap" ref={ref}>
+      <button className="btn" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}>
+        Export ▾
+      </button>
+      {open && (
+        <div className="menu" role="menu">
+          {FORMATS.map((f) => (
+            <button key={f.format} role="menuitem" className="menu-item" onClick={() => void run(f.format)}>
+              <span>{f.label}</span>
+              <span className="menu-hint">{f.hint}</span>
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
   );
 }

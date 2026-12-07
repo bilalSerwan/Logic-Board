@@ -359,6 +359,11 @@ export class BoardStore {
   endChangeset(changesetId: string): ChangeSetSummary {
     const found = [...this.open.entries()].find(([, o]) => o.cs.id === changesetId);
     if (!found) {
+      // Ended already (accepted in review mode, or ended twice): the agent still gets its summary.
+      for (const [boardId, saved] of this.savedChangesets) {
+        const cs = saved.get(changesetId);
+        if (cs?.endedAt && this.entries.has(boardId)) return summarizeChangeset(cs, this.get(boardId).board);
+      }
       const openIds = [...this.open.values()].map((o) => o.cs.id).join(', ') || 'none';
       throw new LogicBoardError(
         'NOT_FOUND',
@@ -450,6 +455,10 @@ export class BoardStore {
   async acceptChanges(boardId: string, ids?: string[]): Promise<ApplyResult> {
     const result = await this.apply(boardId, 'human', [{ op: 'acceptChanges', ...(ids ? { ids } : {}) }]);
     if (!ids) {
+      // Accepting everything closes the open change set too, so the agent's next write starts a
+      // new one that is measured against what was just accepted.
+      const open = this.open.get(boardId);
+      if (open) this.endChangeset(open.cs.id);
       const at = this.now().toISOString();
       for (const { changeset, open } of await this.listChangesets(boardId)) {
         if (open || changeset.reviewedAt) continue;

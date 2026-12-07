@@ -1,7 +1,8 @@
 import { Suspense, lazy, useEffect, useState } from 'react';
-import { attempt, initWorkspace, select, useApp } from './state/store';
+import { attempt, initWorkspace, select, setReviewMode, useApp } from './state/store';
 import { EmptyState } from './panels/EmptyState';
 import { Inspector, composeNote } from './panels/Inspector';
+import { ReviewBar } from './panels/ReviewBar';
 import { Sidebar } from './panels/Sidebar';
 import { TopBar } from './panels/TopBar';
 import { useEffectiveTheme } from './theme/useTheme';
@@ -27,6 +28,11 @@ export function App() {
         e.preventDefault();
         e.stopPropagation(); // Excalidraw has no N shortcut, but keep it ours
         composeNote();
+      }
+      if ((e.key === 'r' || e.key === 'R') && !e.shiftKey && useApp.getState().current) {
+        e.preventDefault();
+        e.stopPropagation(); // Excalidraw's R is the rectangle tool; review mode matters more here
+        setReviewMode(!useApp.getState().reviewMode);
       }
       if (e.key === 'Escape' && !target.closest('.excalidraw')) select(undefined);
     };
@@ -68,6 +74,7 @@ function BoardArea({ theme }: { theme: 'light' | 'dark' }) {
   const current = useApp((s) => s.current);
   const boardError = useApp((s) => s.boardError);
   const connected = useApp((s) => s.connected);
+  const reviewMode = useApp((s) => s.reviewMode);
   const [snapshotForCanvas, setSnapshotForCanvas] = useState(current);
 
   // The canvas is seeded once per board; later snapshots are merged inside it.
@@ -138,6 +145,7 @@ function BoardArea({ theme }: { theme: 'light' | 'dark' }) {
             />
           </Suspense>
         )}
+        {reviewMode && current && <ReviewBar />}
       </div>
     </>
   );

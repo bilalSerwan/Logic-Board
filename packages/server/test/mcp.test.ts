@@ -278,7 +278,7 @@ describe('change sets', () => {
     await store.flush();
     const file = JSON.parse(await readFile(join(boardPaths(root, B).changesets, `${csId}.json`), 'utf8'));
     expect(file).toMatchObject({ title: 'Add home subtitle', client: 'test-agent' });
-    await fails('end_changeset', { changesetId: csId }, /is not open/);
+    await fails('end_changeset', { changesetId: 'cs-nope' }, /is not open/);
     await fails('begin_changeset', { boardId: B }, /title/);
   });
 });

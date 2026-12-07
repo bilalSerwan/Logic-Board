@@ -57,6 +57,10 @@ export default function Canvas({ boardId, snapshot, theme, readOnly }: Props) {
     cards.current = els;
     builtAt.current = new Map(els.map((el) => [el.id, { x: el.x, y: el.y }]));
   };
+  const reviewMode = useApp((s) => s.reviewMode);
+  /** Review mode dims what did not change; read when cards are built. */
+  const reviewRef = useRef(reviewMode);
+  reviewRef.current = reviewMode;
   const pointerDown = useRef(false);
   const cardsPending = useRef(false);
 
@@ -80,7 +84,7 @@ export default function Canvas({ boardId, snapshot, theme, readOnly }: Props) {
 
   const rebuildCards = useCallback(() => {
     const { board, layout } = latest.current;
-    setCards(buildCardElements(board, layout, theme));
+    setCards(buildCardElements(board, layout, theme, { review: reviewRef.current }));
     setCardCount(countCards(board, layout));
     applyCards();
   }, [theme, applyCards]);
@@ -155,14 +159,14 @@ export default function Canvas({ boardId, snapshot, theme, readOnly }: Props) {
     }
     if (moved) {
       latest.current = { board, layout: { ...layout, positions } };
-      setCards(buildCardElements(board, latest.current.layout, theme));
+      setCards(buildCardElements(board, latest.current.layout, theme, { review: reviewRef.current }));
     }
     return moved;
   }, [theme]);
 
   const initialData = useMemo(() => {
     const viewport = loadViewport(boardId);
-    setCards(buildCardElements(snapshot.board, snapshot.layout, theme));
+    setCards(buildCardElements(snapshot.board, snapshot.layout, theme, { review: reviewRef.current }));
     return {
       elements: [...cards.current, ...(snapshot.layout.free as unknown as ExcalidrawElement[])],
       appState: viewport
@@ -281,6 +285,23 @@ export default function Canvas({ boardId, snapshot, theme, readOnly }: Props) {
     firstTheme.current = theme;
     rebuildCards();
   }, [theme, rebuildCards]);
+
+  const firstReview = useRef(reviewMode);
+  useEffect(() => {
+    if (reviewMode === firstReview.current) return;
+    firstReview.current = reviewMode;
+    rebuildCards();
+  }, [reviewMode, rebuildCards]);
+
+  // ‹ › in the change-set bar: center the selected card, keeping the zoom.
+  const focusRequest = useApp((s) => s.focusRequest);
+  useEffect(() => {
+    const excalidraw = apiRef.current;
+    const id = useApp.getState().selection;
+    if (!focusRequest || !excalidraw || !id) return;
+    const els = cards.current.filter((el) => el.groupIds.includes(`lb:${id}`));
+    if (els.length) excalidraw.scrollToContent(els, { animate: true, duration: 300 });
+  }, [focusRequest]);
 
   // Card text is measured when the elements are built. Excalidraw loads its fonts lazily, so
   // rebuild whenever a font finishes loading, or text measured with a fallback font gets clipped.
@@ -402,6 +423,7 @@ export default function Canvas({ boardId, snapshot, theme, readOnly }: Props) {
       data-element-count={count}
       data-card-count={cardCount}
       data-item-selected={selected ? '' : undefined}
+      data-review={reviewMode ? '' : undefined}
       onDoubleClickCapture={onDoubleClick}
     >
       <Excalidraw

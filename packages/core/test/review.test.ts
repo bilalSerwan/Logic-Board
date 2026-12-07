@@ -142,4 +142,18 @@ describe('store: change sets for review', () => {
     store = await BoardStore.open(root, { debounceMs: 5 });
     expect((await store.listChangesets(id))[0]!.changeset.reviewedAt).toBeDefined();
   });
+
+  test('accept all closes the open change set; the next AI write starts a fresh one', async () => {
+    const { id } = await store.create({ title: 'Visa' });
+    const { changeset } = store.beginChangeset(id, 'Add home', 'claude-code');
+    await store.apply(id, 'ai', [home(['title: string'])]);
+    await store.acceptChanges(id);
+    expect(store.openChangeset(id)).toBeUndefined();
+    // The agent ends its task afterwards: it still gets the summary, not an error.
+    expect(store.endChangeset(changeset.id).counts.new).toBe(1);
+
+    await store.apply(id, 'ai', [home(['title: number'])]);
+    const [latest] = await store.listChangesets(id);
+    expect(latest).toMatchObject({ open: true, summary: { counts: { new: 0, changed: 1 } } });
+  });
 });

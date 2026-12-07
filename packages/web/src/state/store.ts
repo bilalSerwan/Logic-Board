@@ -2,6 +2,7 @@ import type {
   BoardListItem,
   BoardOpInput,
   BoardSnapshot,
+  ChangeSetInfo,
   OpResult,
   ServerMessage,
   WorkspaceConfig,
@@ -34,6 +35,11 @@ export interface AppState {
   inspectorOpen: boolean;
   /** Bumped to ask the inspector for its note composer (the N key). */
   composeNote: number;
+  /** Change sets of the current board, newest first. */
+  changesets: ChangeSetInfo[];
+  reviewMode: boolean;
+  /** Bumped to ask the canvas to scroll the selection into view. */
+  focusRequest: number;
 }
 
 export const connection = new Connection(defaultWsUrl());
@@ -57,6 +63,9 @@ export const useApp = create<AppState>(() => ({
   selection: undefined,
   inspectorOpen: true,
   composeNote: 0,
+  changesets: [],
+  reviewMode: false,
+  focusRequest: 0,
 }));
 
 /** Listeners that need every server message for the current board (the canvas). */
@@ -83,7 +92,13 @@ export function selectBoard(id: string | undefined): void {
   const prev = useApp.getState().currentId;
   if (prev === id) return;
   if (prev) connection.send({ type: 'unsubscribe', boardId: prev });
-  useApp.setState({ currentId: id, current: undefined, boardError: undefined, selection: undefined });
+  useApp.setState({
+    currentId: id,
+    current: undefined,
+    boardError: undefined,
+    selection: undefined,
+    changesets: [],
+  });
   if (id) connection.send({ type: 'subscribe', boardId: id });
   const hash = id ? `#/b/${encodeURIComponent(id)}` : '';
   if (location.hash !== hash) history.replaceState(null, '', hash || location.pathname);
@@ -120,6 +135,24 @@ function handle(msg: ServerMessage): void {
       break;
     case 'board:applied':
       settle(msg.requestId, undefined, msg.results);
+      break;
+    case 'changesets:list':
+      if (msg.boardId === state.currentId) useApp.setState({ changesets: msg.changesets });
+      break;
+    case 'export:request':
+      // The server (MCP export_board, `logicboard export`) wants a picture drawn exactly like the canvas.
+      void import('../canvas/exporter')
+        .then((m) => m.renderBoardFile(msg.boardId, msg.format))
+        .then(
+          (r) => connection.send({ type: 'export:result', requestId: msg.requestId, ok: true, ...r }),
+          (err: unknown) =>
+            connection.send({
+              type: 'export:result',
+              requestId: msg.requestId,
+              ok: false,
+              error: err instanceof Error ? err.message : String(err),
+            }),
+        );
       break;
     case 'error':
       if (msg.requestId) settle(msg.requestId, new Error(msg.message));
@@ -178,6 +211,21 @@ export function setPosition(itemId: string, x: number, y: number, pinned = true)
 export function relayout(unpinAll = false): void {
   const boardId = useApp.getState().currentId;
   if (boardId) connection.send({ type: 'board:relayout', boardId, ...(unpinAll ? { unpinAll } : {}) });
+}
+
+/** Review mode's Accept: these cards / notes / links, or everything. */
+export function acceptChanges(ids?: string[]): void {
+  const boardId = useApp.getState().currentId;
+  if (boardId) connection.send({ type: 'board:accept', boardId, ...(ids ? { ids } : {}) });
+}
+
+export function setReviewMode(on: boolean): void {
+  useApp.setState({ reviewMode: on });
+}
+
+/** Select a card and scroll the canvas to it (review bar, inspector links). */
+export function focusItem(id: string): void {
+  useApp.setState((s) => ({ selection: id, focusRequest: s.focusRequest + 1 }));
 }
 
 export function select(id: string | undefined): void {

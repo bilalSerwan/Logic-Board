@@ -23,7 +23,8 @@ import {
   toDrafts,
   type RowDraft,
 } from '../inspector/model';
-import { applyOps, select, setPosition, showToast, useApp } from '../state/store';
+import { acceptChanges, applyOps, select, setPosition, showToast, useApp } from '../state/store';
+import { acceptIdsFor, cardTouched, rowChanges } from '../inspector/review';
 
 const TYPE_LABEL: Record<Card['type'], string> = {
   contract: 'API contract',
@@ -213,6 +214,7 @@ function CardPanel({ board, layout, card }: { board: Board; layout: Layout; card
         pin={<PinButton layout={layout} id={card.id} />}
       />
       <div className="insp-scroll">
+        {cardTouched(board, card) && <ChangesSection board={board} card={card} />}
         <Section title="Properties">
           {SCALARS[card.type].map((s) => (
             <Field
@@ -247,6 +249,57 @@ function CardPanel({ board, layout, card }: { board: Board; layout: Layout; card
         </div>
       </div>
     </>
+  );
+}
+
+const STATUS_TEXT = { new: 'Added by AI', changed: 'Changed by AI', removed: 'Removed by AI' } as const;
+const MARK = { new: '+', changed: '~', removed: '−' } as const;
+
+/** Review mode, per card: what the AI changed since the last review, and Accept. */
+function ChangesSection({ board, card }: { board: Board; card: Card }) {
+  const rows = rowChanges(card);
+  const links = linksOf(board, card.id).filter((l) => l.status && l.status !== 'unchanged');
+  // A card is "changed" whenever a row or property changed; say so only when nothing more precise is listed.
+  const status =
+    card.status === 'new' || card.status === 'removed' || (card.status === 'changed' && !rows.length)
+      ? card.status
+      : undefined;
+  return (
+    <Section
+      title="What changed"
+      action={
+        <button className="btn small primary" onClick={() => acceptChanges(acceptIdsFor(board, card.id))}>
+          Accept
+        </button>
+      }
+    >
+      <ul className="insp-changes">
+        {status && (
+          <li className={`c-${status}`}>
+            {status === 'changed' ? 'Properties changed by AI' : `${STATUS_TEXT[status]}: the whole card`}
+          </li>
+        )}
+        {rows.map((r) => (
+          <li key={r.name} className={`c-${r.kind} mono`}>
+            {MARK[r.kind]} {r.name}
+            {r.kind === 'changed' && r.was !== undefined ? (
+              <>
+                : <s>{r.was}</s> → {r.now}
+              </>
+            ) : r.now ? (
+              `: ${r.now}`
+            ) : (
+              ''
+            )}
+          </li>
+        ))}
+        {links.map((l) => (
+          <li key={l.id} className={`c-${l.status}`}>
+            {MARK[l.status as keyof typeof MARK] ?? ''} link {l.direction === 'out' ? '→' : '←'} {l.other}
+          </li>
+        ))}
+      </ul>
+    </Section>
   );
 }
 
@@ -547,6 +600,20 @@ function NotePanel({ board, layout, note }: { board: Board; layout: Layout; note
     <>
       <Header kind="Note" title={note.text} id={note.id} pin={<PinButton layout={layout} id={note.id} />} />
       <div className="insp-scroll">
+        {note.status && note.status !== 'unchanged' && (
+          <Section
+            title="What changed"
+            action={
+              <button className="btn small primary" onClick={() => acceptChanges([note.id])}>
+                Accept
+              </button>
+            }
+          >
+            <ul className="insp-changes">
+              <li className={`c-${note.status}`}>{STATUS_TEXT[note.status]}</li>
+            </ul>
+          </Section>
+        )}
         <Section title="Note">
           <Field
             label="Text"

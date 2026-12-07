@@ -19,9 +19,13 @@ export function buildCardElements(
   board: Board,
   layout: Layout,
   theme: 'light' | 'dark',
-  badges = true,
+  opts: { badges?: boolean; review?: boolean } = {},
 ): ExcalidrawElement[] {
-  const skeletons = renderBoard(board, layout, { tokens: cardTokens(theme), badges });
+  const skeletons = renderBoard(board, layout, {
+    tokens: cardTokens(theme),
+    badges: opts.badges ?? true,
+    review: opts.review ?? false,
+  });
   const elements = convertToExcalidrawElements(skeletons as never, {
     regenerateIds: false,
   }) as unknown as Mutable[];

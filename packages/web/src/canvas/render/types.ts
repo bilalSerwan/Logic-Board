@@ -27,6 +27,8 @@ export interface RenderContext {
   tokens: CardTokens;
   /** Show NEW / CHANGED / REMOVED badges and tints. */
   badges: boolean;
+  /** Review mode: unchanged items are dimmed and changed rows show "was → now". */
+  review?: boolean;
 }
 
 export const isLb = (el: { customData?: Record<string, unknown> | undefined | null }): boolean =>

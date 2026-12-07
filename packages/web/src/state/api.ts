@@ -1,4 +1,11 @@
-import type { ApiErrorBody, AssetFile, Board, BoardListItem, BoardRefs } from '@logicboard/core/browser';
+import type {
+  ApiErrorBody,
+  AssetFile,
+  Board,
+  BoardListItem,
+  BoardRefs,
+  BoardSnapshot,
+} from '@logicboard/core/browser';
 
 async function request<T>(method: string, url: string, body?: unknown): Promise<T> {
   const res = await fetch(url, {
@@ -18,6 +25,8 @@ async function request<T>(method: string, url: string, body?: unknown): Promise<
 export const api = {
   initWorkspace: () => request<{ exists: boolean }>('POST', '/api/workspace/init'),
   listBoards: () => request<BoardListItem[]>('GET', '/api/boards'),
+  getBoard: (id: string) => request<BoardSnapshot>('GET', `/api/boards/${encodeURIComponent(id)}`),
+  markdownUrl: (id: string) => `/api/boards/${encodeURIComponent(id)}/export.md`,
   createBoard: (title: string) => request<Board>('POST', '/api/boards', { title }),
   patchBoard: (id: string, patch: { title?: string; archived?: boolean; refs?: BoardRefs | null }) =>
     request<{ board: Board; rev: number }>('PATCH', `/api/boards/${encodeURIComponent(id)}`, patch),

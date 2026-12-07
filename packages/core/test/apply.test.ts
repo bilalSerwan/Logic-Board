@@ -137,7 +137,9 @@ describe('change sets', () => {
       'add note n1',
     ]);
     expect(store.openChangeset(id)).toBeUndefined();
-    expect(() => store.endChangeset(changeset.id)).toThrow(/not open/);
+    // Ending twice returns the same summary; an id that never existed is still an error.
+    expect(store.endChangeset(changeset.id).id).toBe(changeset.id);
+    expect(() => store.endChangeset('cs-nope')).toThrow(/not open/);
   });
 
   test('human writes are not recorded', async () => {

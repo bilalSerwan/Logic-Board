@@ -135,6 +135,55 @@ describe('card elements', () => {
   });
 });
 
+describe('review mode', () => {
+  const reviewed = () => {
+    const b = board(
+      [
+        {
+          op: 'upsertContract',
+          method: 'GET',
+          endpoint: '/home',
+          fields: ['homeTitle: string', 'old: string'],
+        },
+        { op: 'upsertScreen', name: 'Home', elements: ['titleLabel'] },
+        { op: 'link', from: 'c1.homeTitle', to: 's1.titleLabel', type: 'displays' },
+      ],
+      'human',
+    );
+    for (const op of [
+      {
+        op: 'upsertContract',
+        method: 'GET',
+        endpoint: '/home',
+        fields: ['homeTitle: number'],
+        mode: 'replace',
+      },
+    ] as BoardOpInput[])
+      applyOp(b, BoardOp.parse(op), { author: 'ai', now: NOW });
+    return b;
+  };
+
+  test('unchanged cards and links dim; changed ones keep full opacity', () => {
+    const b = reviewed();
+    const ids = byId(renderBoard(b, layoutFor(b), { tokens: LIGHT, badges: true, review: true }));
+    expect(ids.get('lb:s1:frame')).toMatchObject({ opacity: 25 });
+    expect(ids.get('lb:c1:frame')?.opacity ?? 100).toBe(100);
+    const link = [...ids.values()].find((e) => e.id.startsWith('lb:link:'));
+    expect(link).toMatchObject({ opacity: 25 });
+    // Outside review mode nothing is dimmed.
+    const plain = byId(render(b));
+    expect(plain.get('lb:s1:frame')?.opacity ?? 100).toBe(100);
+  });
+
+  test('changed rows show was → now; removed rows are struck through', () => {
+    const b = reviewed();
+    const ids = byId(renderBoard(b, layoutFor(b), { tokens: LIGHT, badges: true, review: true }));
+    expect(ids.get('lb:c1:row:homeTitle:text')?.text).toMatch(/^homeTit.* → number$/);
+    expect(ids.has('lb:c1:row:old:strike')).toBe(true);
+    expect(byId(render(b)).get('lb:c1:row:homeTitle:text')).toMatchObject({ text: 'homeTitle: number' });
+  });
+});
+
 describe('links and lanes', () => {
   test('arrows bind to rows, use the source color, and carry a label', () => {
     const ids = byId(render(board(VISA)));
