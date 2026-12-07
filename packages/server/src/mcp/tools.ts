@@ -7,6 +7,7 @@ import {
   LogicBoardError,
   RemoveCardInput,
   UnlinkInput,
+  UpdateCardInput,
   UpsertContractInput,
   UpsertFunctionInput,
   UpsertRuleInput,
@@ -30,6 +31,7 @@ import { z } from 'zod';
 import type { CodeIndex } from '../code.js';
 import { EXPORT_FORMATS, exportBoard, type Renderer } from '../export.js';
 import { RawElementInput, toExcalidraw } from './raw.js';
+import { syncFromCode, syncText } from '../sync.js';
 
 export interface McpContext {
   store: BoardStore;
@@ -44,7 +46,7 @@ export interface McpContext {
 }
 
 export const SERVER_INSTRUCTIONS = `LogicBoard is a whiteboard with one board per feature. The person reviews your work there visually instead of reading long text.
-Workflow: list_boards → get_board (summary) → begin_changeset → upsert_contract / upsert_screen / upsert_rule / upsert_function / upsert_state / link / add_note → end_changeset, then tell the person to open the board in Review mode.
+Workflow: list_boards → get_board (summary) → begin_changeset → upsert_contract / upsert_screen / upsert_rule / upsert_function / upsert_state / link / add_note → end_changeset, then tell the person to open the board in Review mode. After changing code, run sync_from_code and apply the proposals that are right, so Function cards keep pointing at real code.
 Upserts match existing cards (contract by method+endpoint, screen/state by name, function by file+symbol), so calling them again updates instead of duplicating. Refer to cards by id ("s1.subtitleLabel") or by name ("Home.subtitleLabel"). Put open questions for the person in add_note instead of guessing.`;
 
 const boardIdParam = z
@@ -313,7 +315,14 @@ export function createMcpServer(ctx: McpContext): McpServer {
     { changesetId: z.string().min(1).describe('Id returned by begin_changeset or by any write.') },
     ({ changesetId }) => {
       const summary = store.endChangeset(changesetId);
-      return text(changesetText(summary), { ...summary });
+      // FR-15: notes the person left for the agent should not be forgotten at the end of a task.
+      const open = store.has(summary.boardId)
+        ? store.get(summary.boardId).board.notes.filter((n) => n.assignee === 'ai' && !n.resolved)
+        : [];
+      const reminder = open.length
+        ? `\n\nStill open for you (answer with answer_note): ${open.map((n) => `${n.id} "${n.text}"`).join('; ')}`
+        : '';
+      return text(changesetText(summary) + reminder, { ...summary, openNotesForAi: open.map((n) => n.id) });
     },
   );
 
@@ -392,6 +401,26 @@ export function createMcpServer(ctx: McpContext): McpServer {
   );
 
   tool(
+    'sync_from_code',
+    'Compare the board with the code',
+    'Use after changing code, or when get_board reports code problems. Scans the files changed on this branch (or the files you pass) and proposes board updates: Function cards whose symbol moved, changed line or was renamed, new exported functions, and data-type fields that differ from a contract (HomeResponse ↔ GET /home). Read-only: apply the proposals you agree with using update_card / upsert_function / upsert_contract inside your change set.',
+    {
+      boardId: boardIdParam,
+      files: z
+        .array(z.string())
+        .max(200)
+        .optional()
+        .describe('Repo-relative files to scan. Default: changed on this branch plus uncommitted (git).'),
+    },
+    async ({ boardId, files }) => {
+      const id = resolveBoardId(store, boardId);
+      const r = await syncFromCode(store, id, files);
+      return text(syncText(r), { ...r });
+    },
+    { readOnlyHint: true },
+  );
+
+  tool(
     'answer_note',
     'Answer a note',
     'Use to answer a note (see get_open_notes) and, by default, mark it resolved. Example: {"boardId": "visa-auto-renew", "noteId": "n2", "answer": "Yes: hidden when expiresAt < now (rule r2)"}.',
@@ -415,6 +444,15 @@ export function createMcpServer(ctx: McpContext): McpServer {
     { boardId: boardIdParam, ...UnlinkInput.shape },
     ({ boardId, ...input }) => write(boardId, { op: 'unlink', ...input }),
     { destructiveHint: true },
+  );
+
+  tool(
+    'update_card',
+    'Change properties of a card',
+    'Use to change a card\'s own properties without re-sending all of it: a Function card\'s file, symbol or line after code moved (sync_from_code proposes these), a contract\'s description, a decision\'s reason. Rows (fields, elements, keys) still go through the upsert tools. renames moves links along when a row is renamed. Example: {"boardId": "visa-auto-renew", "cardId": "f1", "patch": {"file": "src/features/home/header.ts", "line": 12}}.',
+    { boardId: boardIdParam, ...UpdateCardInput.shape },
+    ({ boardId, ...input }) => write(boardId, { op: 'updateCard', ...input }),
+    { idempotentHint: true },
   );
 
   tool(

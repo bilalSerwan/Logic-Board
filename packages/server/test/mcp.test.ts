@@ -74,7 +74,7 @@ async function visa() {
 const B = 'visa-card-auto-renew';
 
 describe('tool list', () => {
-  test('19 tools, each with a description that says when to use it', async () => {
+  test('21 tools, each with a description that says when to use it', async () => {
     const { tools } = await client.listTools();
     expect(tools.map((t) => t.name).sort()).toEqual(
       [
@@ -91,7 +91,9 @@ describe('tool list', () => {
         'link',
         'list_boards',
         'remove_card',
+        'sync_from_code',
         'unlink',
+        'update_card',
         'upsert_contract',
         'upsert_function',
         'upsert_rule',
@@ -353,5 +355,78 @@ describe('over HTTP', () => {
     expect(
       (await post({ 'mcp-session-id': 'nope' }, { jsonrpc: '2.0', id: 1, method: 'tools/list' })).status,
     ).toBe(404);
+  });
+});
+
+describe('code awareness', () => {
+  const sh = async (args: string[]) => {
+    const { execFileSync } = await import('node:child_process');
+    execFileSync('git', ['-C', root, ...args], { stdio: 'ignore' });
+  };
+  const put = async (file: string, body: string) => {
+    const { mkdir, writeFile } = await import('node:fs/promises');
+    const { dirname } = await import('node:path');
+    await mkdir(dirname(join(root, file)), { recursive: true });
+    await writeFile(join(root, file), body);
+  };
+
+  test('sync_from_code: renamed function, new export, contract fields from a type; nothing is written', async () => {
+    await visa();
+    await put('src/home/useHomeHeader.ts', 'export function useHomeHeader() {}\n');
+    await ok('upsert_function', { boardId: B, name: 'useHomeHeader', file: 'src/home/useHomeHeader.ts' });
+    await sh(['init', '-q', '-b', 'main']);
+    await sh(['-c', 'user.email=t@t', '-c', 'user.name=t', 'add', '.']);
+    await sh(['-c', 'user.email=t@t', '-c', 'user.name=t', 'commit', '-q', '-m', 'base']);
+
+    // The code changes: the hook is renamed, a helper is added, the response type grows.
+    await put('src/home/useHomeHeader.ts', '\nexport function useHomeBanner() {}\n');
+    await put('src/home/renew.ts', 'export async function toggleAutoRenew(id: string) {}\n');
+    await put(
+      'src/api/home.ts',
+      'export interface HomeResponse {\n  homeTitle: string;\n  homeSubtitle?: string;\n  renewsOn: string | null;\n}\n',
+    );
+    const rev = store.get(B).rev;
+    const res = await ok('sync_from_code', { boardId: B });
+    expect(res.text).toMatch(/Scanned 3 source files \(uncommitted changes\)/);
+    const kinds = res.data.proposals.map((p: { kind: string }) => p.kind);
+    expect(kinds).toEqual(['renamed-function', 'new-function', 'contract-fields']);
+    expect(res.data.proposals[0].ops).toEqual([
+      { op: 'updateCard', cardId: 'f1', patch: { name: 'useHomeBanner', symbol: 'useHomeBanner', line: 2 } },
+    ]);
+    expect(res.data.proposals[1].ops[0]).toMatchObject({ op: 'upsertFunction', name: 'toggleAutoRenew' });
+    expect(res.data.proposals[2].ops).toEqual([
+      { op: 'upsertContract', method: 'GET', endpoint: '/home', fields: ['renewsOn: string?'] },
+    ]);
+    expect(res.text).toMatch(/→ update_card \{"boardId":"visa-card-auto-renew","cardId":"f1"/);
+    expect(store.get(B).rev).toBe(rev); // read-only
+
+    // The agent applies the rename with update_card.
+    await ok('update_card', {
+      boardId: B,
+      cardId: 'f1',
+      patch: { name: 'useHomeBanner', symbol: 'useHomeBanner' },
+    });
+    const card = store.get(B).board.cards.find((c) => c.id === 'f1');
+    expect(card).toMatchObject({ symbol: 'useHomeBanner', status: 'new' });
+  });
+
+  test('sync_from_code with explicit files, outside git', async () => {
+    await visa();
+    await put(
+      'lib/x.dart',
+      'class HomeResponse {\n  final String homeTitle;\n  final String? homeSubtitle;\n}\n',
+    );
+    const res = await ok('sync_from_code', { boardId: B, files: ['lib/x.dart', '../../etc/passwd'] });
+    expect(res.text).toMatch(/nothing to propose/);
+    await fails('sync_from_code', { boardId: B }, /not a git repository/);
+  });
+
+  test('end_changeset reminds the agent of notes left for it', async () => {
+    await visa();
+    await ok('add_note', { boardId: B, text: 'Hide when expired?', assignee: 'ai' });
+    const { data } = await ok('begin_changeset', { boardId: B, title: 'Work' });
+    await ok('upsert_screen', { boardId: B, name: 'Home', elements: ['x'] });
+    const end = await ok('end_changeset', { changesetId: data.changesetId });
+    expect(end.text).toMatch(/Still open for you .*n1 "Hide when expired\?"/);
   });
 });
