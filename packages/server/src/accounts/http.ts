@@ -4,7 +4,7 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { makeWorkspace, type Workspace } from '../workspace.js';
 import { SqliteBackend } from './db.js';
-import { SESSION_DAYS, type Accounts, type TeamInfo, type User } from './service.js';
+import { SESSION_DAYS, type Accounts, type Role, type TeamInfo, type User } from './service.js';
 
 export const SESSION_COOKIE = 'lb_session';
 export const TEAM_COOKIE = 'lb_team';
@@ -33,7 +33,18 @@ export function parseCookies(header: string | undefined): Record<string, string>
   return out;
 }
 
-const SignUpBody = z.object({ email: z.string(), name: z.string(), password: z.string() });
+const SignUpBody = z.object({
+  email: z.string(),
+  name: z.string(),
+  password: z.string(),
+  invite: z.string().optional(),
+});
+const InviteBody = z.object({
+  email: z.string().optional(),
+  role: z.enum(['owner', 'member']).default('member'),
+});
+const RoleBody = z.object({ role: z.enum(['owner', 'member']) });
+const ResetBody = z.object({ password: z.string() });
 const SignInBody = z.object({ email: z.string(), password: z.string() });
 const PasswordBody = z.object({ current: z.string(), next: z.string() });
 const MeBody = z.object({ name: z.string() });
@@ -79,6 +90,14 @@ export function registerAccounts(
       ws.catch(() => open.delete(teamId));
     }
     return ws;
+  };
+
+  /** A removed member's open tabs for that team are closed, so they stop seeing its boards. */
+  const closeTabs = (teamId: string, userId: string) => {
+    void open.get(teamId)?.then(
+      (w) => w.hub.disconnectUser(userId),
+      () => undefined,
+    );
   };
 
   const userFor = (req: FastifyRequest): { user: User; token?: string } | undefined => {
@@ -162,10 +181,26 @@ export function registerAccounts(
       req.protocol === 'https' ? '; Secure' : ''
     }`;
 
+  /** Fastify adds each set-cookie, so one answer can set the session and the team together. */
+  const setCookie = (reply: FastifyReply, value: string) => reply.header('set-cookie', value);
+
   const startSession = (req: FastifyRequest, reply: FastifyReply, user: User) => {
     const { token } = accounts.createSession(user.id);
-    reply.header('set-cookie', cookie(req, SESSION_COOKIE, token, SESSION_DAYS * 24 * 3600));
+    setCookie(reply, cookie(req, SESSION_COOKIE, token, SESSION_DAYS * 24 * 3600));
     return me(user);
+  };
+
+  const selectTeam = (req: FastifyRequest, reply: FastifyReply, teamId: string) =>
+    setCookie(reply, cookie(req, TEAM_COOKIE, teamId, 365 * 24 * 3600));
+
+  /** Links people open in a browser: this server's address as the browser sees it. */
+  const link = (req: FastifyRequest, route: string) => `${req.protocol}://${req.headers.host}/#/${route}`;
+
+  const teamOf = (req: FastifyRequest, need?: Role): { user: User; team: TeamInfo } => {
+    if (!req.user || !req.team) throw new LogicBoardError('UNAUTHORIZED', 'Sign in first.');
+    if (need === 'owner' && req.team.role !== 'owner')
+      throw new LogicBoardError('FORBIDDEN', 'Only a team owner can do that.');
+    return { user: req.user, team: req.team };
   };
 
   const me = (user: User) => ({ user, teams: accounts.teams(user.id) });
@@ -184,8 +219,12 @@ export function registerAccounts(
   }));
 
   app.post('/api/auth/signup', async (req, reply) => {
-    const body = parse(SignUpBody, req.body);
-    const user = await accounts.signUp(body);
+    const { invite, ...body } = parse(SignUpBody, req.body);
+    let joined: TeamInfo | undefined;
+    const user = await accounts.signUp(
+      invite ? { ...body, join: (id) => void (joined = accounts.useInvite(invite, id)) } : body,
+    );
+    if (joined) selectTeam(req, reply, joined.id);
     return reply.code(201).send(startSession(req, reply, user));
   });
 
@@ -197,7 +236,7 @@ export function registerAccounts(
 
   app.post('/api/auth/signout', async (req, reply) => {
     if (req.sessionToken) accounts.endSession(req.sessionToken);
-    reply.header('set-cookie', cookie(req, SESSION_COOKIE, '', 0));
+    setCookie(reply, cookie(req, SESSION_COOKIE, '', 0));
     return { ok: true };
   });
 
@@ -226,8 +265,91 @@ export function registerAccounts(
     const user = signedIn(req);
     const team = accounts.teams(user.id).find((t) => t.id === req.params.id);
     if (!team) throw new LogicBoardError('FORBIDDEN', 'You are not a member of that team.');
-    reply.header('set-cookie', cookie(req, TEAM_COOKIE, team.id, 365 * 24 * 3600));
+    selectTeam(req, reply, team.id);
     return team;
+  });
+
+  // ---- invite links (public: the page shows them before sign-in) ------------------
+
+  app.get<{ Params: { token: string } }>('/api/auth/invites/:token', async (req) =>
+    accounts.inviteInfo(req.params.token),
+  );
+
+  app.post<{ Params: { token: string } }>('/api/auth/invites/:token/accept', async (req, reply) => {
+    const user = signedIn(req);
+    const team = accounts.acceptInvite(req.params.token, user.id);
+    selectTeam(req, reply, team.id);
+    return { team, ...me(user) };
+  });
+
+  // ---- password reset links ------------------------------------------------------
+
+  app.get<{ Params: { token: string } }>('/api/auth/reset/:token', async (req) => {
+    const user = accounts.resetUser(req.params.token);
+    if (!user)
+      throw new LogicBoardError('NOT_FOUND', 'This reset link is not valid any more. Ask for a new one.');
+    return { email: user.email, name: user.name };
+  });
+
+  app.post<{ Params: { token: string } }>('/api/auth/reset/:token', async (req, reply) => {
+    const user = await accounts.useResetLink(req.params.token, parse(ResetBody, req.body).password);
+    return startSession(req, reply, user);
+  });
+
+  // ---- the current team ------------------------------------------------------------
+
+  app.get('/api/team', async (req) => {
+    const { team } = teamOf(req);
+    return {
+      team,
+      members: accounts.members(team.id),
+      // Only owners see pending invites.
+      invites: team.role === 'owner' ? accounts.invites(team.id) : [],
+    };
+  });
+
+  app.patch('/api/team', async (req) => {
+    const { team } = teamOf(req, 'owner');
+    accounts.renameTeam(team.id, parse(TeamBody, req.body).name);
+    return { team: accounts.teams(req.user!.id).find((t) => t.id === team.id) };
+  });
+
+  app.post('/api/team/invites', async (req, reply) => {
+    const { user, team } = teamOf(req, 'owner');
+    const body = parse(InviteBody, req.body);
+    const { invite, token } = accounts.createInvite(team.id, user.id, {
+      email: body.email?.trim() || undefined,
+      role: body.role,
+    });
+    return reply.code(201).send({ invite, url: link(req, `invite/${token}`) });
+  });
+
+  app.delete<{ Params: { id: string } }>('/api/team/invites/:id', async (req) => {
+    const { team } = teamOf(req, 'owner');
+    accounts.revokeInvite(team.id, req.params.id);
+    return { ok: true };
+  });
+
+  app.patch<{ Params: { id: string } }>('/api/team/members/:id', async (req) => {
+    const { team } = teamOf(req, 'owner');
+    accounts.setRole(team.id, req.params.id, parse(RoleBody, req.body).role);
+    return { members: accounts.members(team.id) };
+  });
+
+  // Remove someone (owners), or leave the team yourself (anyone).
+  app.delete<{ Params: { id: string } }>('/api/team/members/:id', async (req) => {
+    const { user, team } = teamOf(req, req.params.id === req.user?.id ? undefined : 'owner');
+    accounts.removeMember(team.id, req.params.id);
+    if (req.params.id !== user.id) closeTabs(team.id, req.params.id);
+    return { members: accounts.members(team.id) };
+  });
+
+  app.post<{ Params: { id: string } }>('/api/team/members/:id/reset-link', async (req) => {
+    const { user, team } = teamOf(req, 'owner');
+    if (!accounts.role(req.params.id, team.id))
+      throw new LogicBoardError('NOT_FOUND', 'That person is not in this team.');
+    const { token, expiresAt } = accounts.createResetLink(user.id, req.params.id);
+    return { url: link(req, `reset/${token}`), expiresAt };
   });
 
   return {

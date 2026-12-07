@@ -30,7 +30,36 @@ export interface AccountsOptions {
   now?: () => Date;
 }
 
+export interface Member {
+  id: string;
+  name: string;
+  email: string;
+  role: Role;
+  joinedAt: string;
+}
+
+export interface Invite {
+  id: string;
+  email: string | null;
+  role: Role;
+  createdBy: string;
+  createdAt: string;
+  expiresAt: string;
+}
+
+/** What an invite link shows before someone joins. */
+export interface InviteInfo {
+  teamId: string;
+  teamName: string;
+  invitedBy: string;
+  email: string | null;
+  role: Role;
+  expiresAt: string;
+}
+
 export const SESSION_DAYS = 30;
+export const INVITE_DAYS = 7;
+export const RESET_HOURS = 24;
 const MIN_PASSWORD = 8;
 const MAX_FAILURES = 10;
 const FAILURE_WINDOW_MS = 15 * 60_000;
@@ -308,5 +337,230 @@ export class Accounts {
 
   renameTeam(teamId: string, name: string): void {
     this.db.run('UPDATE teams SET name = ? WHERE id = ?', cleanName(name, 'Team name'), teamId);
+  }
+
+  // ---- members ----------------------------------------------------------------
+
+  members(teamId: string): Member[] {
+    return this.db.all<Member>(
+      `SELECT users.id, users.name, users.email, memberships.role, memberships.created_at AS joinedAt
+       FROM memberships JOIN users ON users.id = memberships.user_id
+       WHERE memberships.team_id = ? ORDER BY memberships.role DESC, users.name`,
+      teamId,
+    );
+  }
+
+  private owners(teamId: string): number {
+    return Number(
+      this.db.get<{ n: number }>(
+        "SELECT COUNT(*) AS n FROM memberships WHERE team_id = ? AND role = 'owner'",
+        teamId,
+      )?.n ?? 0,
+    );
+  }
+
+  setRole(teamId: string, userId: string, role: Role): void {
+    this.db.transaction(() => {
+      const current = this.role(userId, teamId);
+      if (!current) throw new LogicBoardError('NOT_FOUND', 'That person is not in this team.');
+      if (current === 'owner' && role !== 'owner' && this.owners(teamId) === 1)
+        throw new LogicBoardError(
+          'CONFLICT',
+          'A team needs at least one owner. Make someone else owner first.',
+        );
+      this.db.run('UPDATE memberships SET role = ? WHERE team_id = ? AND user_id = ?', role, teamId, userId);
+    });
+  }
+
+  /** Remove someone from a team (or leave it). The last owner cannot go. */
+  removeMember(teamId: string, userId: string): void {
+    this.db.transaction(() => {
+      const current = this.role(userId, teamId);
+      if (!current) throw new LogicBoardError('NOT_FOUND', 'That person is not in this team.');
+      if (current === 'owner' && this.owners(teamId) === 1)
+        throw new LogicBoardError(
+          'CONFLICT',
+          'The last owner cannot leave the team. Make someone else owner first.',
+        );
+      this.db.run('DELETE FROM memberships WHERE team_id = ? AND user_id = ?', teamId, userId);
+    });
+  }
+
+  // ---- invites ----------------------------------------------------------------
+
+  /** An invite link's token: valid for 7 days, one use, optionally for one email address. */
+  createInvite(
+    teamId: string,
+    byUserId: string,
+    opts: { email?: string | undefined; role?: Role } = {},
+  ): { invite: Invite; token: string } {
+    const token = newSecret('lbi');
+    const invite: Invite = {
+      id: newId('i'),
+      email: opts.email ? cleanEmail(opts.email) : null,
+      role: opts.role ?? 'member',
+      createdBy: byUserId,
+      createdAt: this.iso(),
+      expiresAt: this.iso(INVITE_DAYS * 24 * 3600_000),
+    };
+    this.db.run(
+      `INSERT INTO invites (id, team_id, token_hash, email, role, created_by, created_at, expires_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      invite.id,
+      teamId,
+      sha256(token),
+      invite.email,
+      invite.role,
+      byUserId,
+      invite.createdAt,
+      invite.expiresAt,
+    );
+    return { invite, token };
+  }
+
+  /** Invites that can still be used. */
+  invites(teamId: string): Invite[] {
+    return this.db.all<Invite>(
+      `SELECT id, email, role, created_by AS createdBy, created_at AS createdAt, expires_at AS expiresAt
+       FROM invites WHERE team_id = ? AND used_at IS NULL AND revoked_at IS NULL AND expires_at > ?
+       ORDER BY created_at DESC`,
+      teamId,
+      this.iso(),
+    );
+  }
+
+  revokeInvite(teamId: string, inviteId: string): void {
+    const r = this.db.run(
+      'UPDATE invites SET revoked_at = ? WHERE id = ? AND team_id = ? AND revoked_at IS NULL',
+      this.iso(),
+      inviteId,
+      teamId,
+    );
+    if (!r.changes) throw new LogicBoardError('NOT_FOUND', 'No such invite.');
+  }
+
+  /** What an invite link is for; throws with a reason when it cannot be used. */
+  inviteInfo(token: string): InviteInfo {
+    const row = this.db.get<{
+      team_id: string;
+      team_name: string;
+      inviter: string;
+      email: string | null;
+      role: Role;
+      expires_at: string;
+      used_at: string | null;
+      revoked_at: string | null;
+    }>(
+      `SELECT invites.team_id, teams.name AS team_name, users.name AS inviter, invites.email, invites.role,
+              invites.expires_at, invites.used_at, invites.revoked_at
+       FROM invites JOIN teams ON teams.id = invites.team_id JOIN users ON users.id = invites.created_by
+       WHERE invites.token_hash = ?`,
+      sha256(token),
+    );
+    if (!row) throw new LogicBoardError('NOT_FOUND', 'This invite link is not valid. Ask for a new one.');
+    if (row.used_at)
+      throw new LogicBoardError('CONFLICT', 'This invite link was already used. Ask for a new one.');
+    if (row.revoked_at)
+      throw new LogicBoardError('CONFLICT', 'This invite link was cancelled. Ask for a new one.');
+    if (row.expires_at <= this.iso())
+      throw new LogicBoardError('CONFLICT', 'This invite link has expired. Ask for a new one.');
+    return {
+      teamId: row.team_id,
+      teamName: row.team_name,
+      invitedBy: row.inviter,
+      email: row.email,
+      role: row.role,
+      expiresAt: row.expires_at,
+    };
+  }
+
+  /**
+   * Join the invite's team. Runs inside the caller's transaction when there is one (sign-up with
+   * an invite), so a refused invite also refuses the new account.
+   */
+  useInvite(token: string, userId: string): TeamInfo {
+    const info = this.inviteInfo(token);
+    const user = this.user(userId);
+    if (!user) throw new LogicBoardError('NOT_FOUND', 'No such account.');
+    if (info.email && info.email !== user.email)
+      throw new LogicBoardError(
+        'FORBIDDEN',
+        `This invite is for ${info.email}. Sign in with that email, or ask for an invite for ${user.email}.`,
+      );
+    const existing = this.role(userId, info.teamId);
+    if (existing) return { id: info.teamId, name: info.teamName, role: existing };
+    const at = this.iso();
+    this.db.run(
+      'INSERT INTO memberships (team_id, user_id, role, created_at) VALUES (?, ?, ?, ?)',
+      info.teamId,
+      userId,
+      info.role,
+      at,
+    );
+    this.db.run(
+      'UPDATE invites SET used_at = ?, used_by = ? WHERE token_hash = ?',
+      at,
+      userId,
+      sha256(token),
+    );
+    return { id: info.teamId, name: info.teamName, role: info.role };
+  }
+
+  acceptInvite(token: string, userId: string): TeamInfo {
+    return this.db.transaction(() => this.useInvite(token, userId));
+  }
+
+  // ---- password reset links -----------------------------------------------------
+
+  /** Who may make a reset link for someone: the admin, or an owner of a team they are in. */
+  canReset(byUserId: string, userId: string): boolean {
+    if (this.user(byUserId)?.isAdmin) return true;
+    return !!this.db.get(
+      `SELECT 1 FROM memberships a JOIN memberships b ON a.team_id = b.team_id
+       WHERE a.user_id = ? AND a.role = 'owner' AND b.user_id = ?`,
+      byUserId,
+      userId,
+    );
+  }
+
+  createResetLink(byUserId: string, userId: string): { token: string; expiresAt: string } {
+    if (!this.user(userId)) throw new LogicBoardError('NOT_FOUND', 'No such account.');
+    if (!this.canReset(byUserId, userId))
+      throw new LogicBoardError('FORBIDDEN', 'Only a team owner or the admin can reset a password.');
+    const token = newSecret('lbr');
+    const expiresAt = this.iso(RESET_HOURS * 3600_000);
+    this.db.run(
+      'INSERT INTO password_resets (token_hash, user_id, created_by, created_at, expires_at) VALUES (?, ?, ?, ?, ?)',
+      sha256(token),
+      userId,
+      byUserId,
+      this.iso(),
+      expiresAt,
+    );
+    return { token, expiresAt };
+  }
+
+  /** The account a reset link is for, if it can still be used. */
+  resetUser(token: string): User | undefined {
+    const row = this.db.get<{ user_id: string }>(
+      'SELECT user_id FROM password_resets WHERE token_hash = ? AND used_at IS NULL AND expires_at > ?',
+      sha256(token),
+      this.iso(),
+    );
+    return row ? this.user(row.user_id) : undefined;
+  }
+
+  async useResetLink(token: string, password: string): Promise<User> {
+    const user = this.resetUser(token);
+    if (!user)
+      throw new LogicBoardError('NOT_FOUND', 'This reset link is not valid any more. Ask for a new one.');
+    checkPassword(password);
+    const hash = await hashPassword(password);
+    this.db.transaction(() => {
+      this.db.run('UPDATE users SET password_hash = ? WHERE id = ?', hash, user.id);
+      this.db.run('UPDATE password_resets SET used_at = ? WHERE token_hash = ?', this.iso(), sha256(token));
+      this.db.run('DELETE FROM sessions WHERE user_id = ?', user.id);
+    });
+    return user;
   }
 }

@@ -21,10 +21,10 @@ afterEach(async () => {
 
 describe('AccountDb', () => {
   test('migrations run once and set the schema version', () => {
-    expect(db.schemaVersion).toBe(1);
+    expect(db.schemaVersion).toBe(2);
     db.close();
     db = new AccountDb(db.file); // reopen: nothing to migrate, data kept
-    expect(db.schemaVersion).toBe(1);
+    expect(db.schemaVersion).toBe(2);
     expect(db.all('SELECT id FROM teams ORDER BY id')).toEqual([{ id: 't1' }, { id: 't2' }]);
   });
 

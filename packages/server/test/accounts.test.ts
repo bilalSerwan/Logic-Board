@@ -112,6 +112,90 @@ describe('Accounts', () => {
   });
 });
 
+describe('invites, members, reset links', () => {
+  let db: AccountDb;
+  let accounts: Accounts;
+  let now: Date;
+  beforeEach(() => {
+    db = new AccountDb(':memory:');
+    now = new Date('2026-12-07T10:00:00Z');
+    accounts = new Accounts(db, { now: () => now, openSignup: false });
+  });
+  afterEach(() => db.close());
+
+  const person = (email: string, join?: (id: string) => void) =>
+    accounts.signUp({ email, name: email.split('@')[0]!, password: 'password1', ...(join ? { join } : {}) });
+
+  test('an invite link joins once, within 7 days, for its email only', async () => {
+    const owner = await person('owner@example.com');
+    const team = accounts.teams(owner.id)[0]!;
+    const { token, invite } = accounts.createInvite(team.id, owner.id);
+    expect(token).toMatch(/^lbi_/);
+    expect(accounts.invites(team.id)).toEqual([invite]);
+    expect(accounts.inviteInfo(token)).toMatchObject({
+      teamName: team.name,
+      invitedBy: 'owner',
+      role: 'member',
+    });
+
+    // Sign-up is closed, but an invite lets a new person in, straight into the team.
+    const sara = await person('sara@example.com', (id) => accounts.useInvite(token, id));
+    expect(accounts.teams(sara.id)).toEqual([{ id: team.id, name: team.name, role: 'member' }]);
+    expect(accounts.invites(team.id)).toEqual([]);
+    expect(() => accounts.inviteInfo(token)).toThrow(/already used/);
+
+    const forOmar = accounts.createInvite(team.id, owner.id, { email: 'Omar@example.com' });
+    const other = await person('other@example.com', (id) =>
+      accounts.useInvite(accounts.createInvite(team.id, owner.id).token, id),
+    );
+    expect(() => accounts.acceptInvite(forOmar.token, other.id)).toThrow(/for omar@example.com/);
+
+    const late = accounts.createInvite(team.id, owner.id);
+    now = new Date('2026-12-14T10:00:01Z');
+    expect(() => accounts.inviteInfo(late.token)).toThrow(/expired/);
+  });
+
+  test('a refused invite does not create the account', async () => {
+    const owner = await person('owner@example.com');
+    const team = accounts.teams(owner.id)[0]!;
+    const { token, invite } = accounts.createInvite(team.id, owner.id);
+    accounts.revokeInvite(team.id, invite.id);
+    await expect(person('sara@example.com', (id) => accounts.useInvite(token, id))).rejects.toThrow(
+      /cancelled/,
+    );
+    expect(accounts.userByEmail('sara@example.com')).toBeUndefined();
+  });
+
+  test('roles: the last owner cannot step down or leave', async () => {
+    const owner = await person('owner@example.com');
+    const team = accounts.teams(owner.id)[0]!;
+    const sara = await person('sara@example.com', (id) =>
+      accounts.useInvite(accounts.createInvite(team.id, owner.id).token, id),
+    );
+    expect(() => accounts.setRole(team.id, owner.id, 'member')).toThrow(/at least one owner/);
+    expect(() => accounts.removeMember(team.id, owner.id)).toThrow(/last owner/);
+    accounts.setRole(team.id, sara.id, 'owner');
+    accounts.removeMember(team.id, owner.id);
+    expect(accounts.members(team.id)).toEqual([expect.objectContaining({ id: sara.id, role: 'owner' })]);
+  });
+
+  test('reset links: made by an owner or the admin, one use, sign out everywhere', async () => {
+    const admin = await person('admin@example.com');
+    const team = accounts.teams(admin.id)[0]!;
+    const sara = await person('sara@example.com', (id) =>
+      accounts.useInvite(accounts.createInvite(team.id, admin.id).token, id),
+    );
+    expect(() => accounts.createResetLink(sara.id, admin.id)).toThrow(/owner or the admin/);
+    const session = accounts.createSession(sara.id);
+    const { token } = accounts.createResetLink(admin.id, sara.id);
+    expect(accounts.resetUser(token)?.id).toBe(sara.id);
+    await accounts.useResetLink(token, 'new-password');
+    expect(accounts.sessionUser(session.token)).toBeUndefined();
+    expect((await accounts.signIn('sara@example.com', 'new-password')).id).toBe(sara.id);
+    await expect(accounts.useResetLink(token, 'again-again')).rejects.toMatchObject({ code: 'NOT_FOUND' });
+  });
+});
+
 describe('account server (HTTP)', () => {
   let root: string;
   let cleanup: () => Promise<void>;
@@ -273,5 +357,104 @@ describe('account server (HTTP)', () => {
     });
     expect(ok.status).toBe(200);
     await ok.body?.cancel();
+  });
+
+  test('invite flow over HTTP: owner invites, a new person signs up with the link and edits', async () => {
+    const owner = await signUp('owner@example.com', 'Owner');
+    await app.inject({
+      method: 'POST',
+      url: '/api/boards',
+      headers: { cookie: owner.cookie },
+      payload: { title: 'Checkout' },
+    });
+    const made = await app.inject({
+      method: 'POST',
+      url: '/api/team/invites',
+      headers: { cookie: owner.cookie, host: 'board.example.com' },
+      payload: {},
+    });
+    expect(made.statusCode).toBe(201);
+    const { url } = made.json() as { url: string };
+    expect(url).toMatch(/^http:\/\/board\.example\.com\/#\/invite\/lbi_/);
+    const token = url.split('/invite/')[1]!;
+    expect((await app.inject(`/api/auth/invites/${token}`)).json()).toMatchObject({ invitedBy: 'Owner' });
+
+    const res = await app.inject({
+      method: 'POST',
+      url: '/api/auth/signup',
+      payload: { email: 'sara@example.com', name: 'Sara', password: 'password1', invite: token },
+    });
+    expect(res.statusCode).toBe(201);
+    const cookies = ([] as string[])
+      .concat(res.headers['set-cookie'] as string[])
+      .map((c) => c.split(';')[0]);
+    expect(cookies).toHaveLength(2); // session + team
+    const sara = cookies.join('; ');
+    expect((await app.inject({ url: '/api/boards', headers: { cookie: sara } })).json()).toEqual([
+      expect.objectContaining({ id: 'checkout' }),
+    ]);
+
+    const team = (await app.inject({ url: '/api/team', headers: { cookie: owner.cookie } })).json() as {
+      members: Array<{ id: string; name: string }>;
+    };
+    expect(team.members.map((m) => m.name).sort()).toEqual(['Owner', 'Sara']);
+    // Members cannot manage; they see no invites.
+    const asSara = await app.inject({ url: '/api/team', headers: { cookie: sara } });
+    expect(asSara.json()).toMatchObject({ team: { role: 'member' }, invites: [] });
+    expect(
+      (await app.inject({ method: 'POST', url: '/api/team/invites', headers: { cookie: sara }, payload: {} }))
+        .statusCode,
+    ).toBe(403);
+
+    // The owner removes Sara: she no longer sees the team's boards.
+    const saraId = team.members.find((m) => m.name === 'Sara')!.id;
+    await app.inject({
+      method: 'DELETE',
+      url: `/api/team/members/${saraId}`,
+      headers: { cookie: owner.cookie },
+    });
+    expect((await app.inject({ url: '/api/boards', headers: { cookie: sara } })).statusCode).toBe(403);
+  });
+
+  test('reset link over HTTP', async () => {
+    const owner = await signUp('owner@example.com', 'Owner');
+    const made = await app.inject({
+      method: 'POST',
+      url: '/api/team/invites',
+      headers: { cookie: owner.cookie },
+      payload: {},
+    });
+    const token = (made.json() as { url: string }).url.split('/invite/')[1]!;
+    await app.inject({
+      method: 'POST',
+      url: '/api/auth/signup',
+      payload: { email: 'sara@example.com', name: 'Sara', password: 'password1', invite: token },
+    });
+    const team = (await app.inject({ url: '/api/team', headers: { cookie: owner.cookie } })).json() as {
+      members: Array<{ id: string; name: string }>;
+    };
+    const saraId = team.members.find((m) => m.name === 'Sara')!.id;
+    const link = await app.inject({
+      method: 'POST',
+      url: `/api/team/members/${saraId}/reset-link`,
+      headers: { cookie: owner.cookie },
+    });
+    const reset = (link.json() as { url: string }).url.split('/reset/')[1]!;
+    expect((await app.inject(`/api/auth/reset/${reset}`)).json()).toEqual({
+      email: 'sara@example.com',
+      name: 'Sara',
+    });
+    const done = await app.inject({
+      method: 'POST',
+      url: `/api/auth/reset/${reset}`,
+      payload: { password: 'brand-new-1' },
+    });
+    expect(done.statusCode).toBe(200);
+    const signin = await app.inject({
+      method: 'POST',
+      url: '/api/auth/signin',
+      payload: { email: 'sara@example.com', password: 'brand-new-1' },
+    });
+    expect(signin.statusCode).toBe(200);
   });
 });

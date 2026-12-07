@@ -102,7 +102,7 @@ export async function buildApp(opts: AppOptions): Promise<{
   app.get('/ws', { websocket: true }, (socket, req) => {
     // The auth hook already refused upgrades without access; this is a last guard.
     if (!req.workspace) return socket.close(1008, 'sign in first');
-    req.workspace.hub.connect(socket);
+    req.workspace.hub.connect(socket, req.user ? { id: req.user.id, name: req.user.name } : undefined);
   });
   registerRoutes(app);
   const mcp = registerMcp(

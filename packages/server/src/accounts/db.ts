@@ -84,6 +84,17 @@ const MIGRATIONS: string[] = [
   );
   CREATE INDEX document_versions_path ON document_versions (team_id, path, id);
   `,
+  // 2: one-time password reset links (no email: an owner or the admin shares the link).
+  `
+  CREATE TABLE password_resets (
+    token_hash TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    created_by TEXT NOT NULL REFERENCES users(id),
+    created_at TEXT NOT NULL,
+    expires_at TEXT NOT NULL,
+    used_at TEXT
+  );
+  `,
 ];
 
 export class AccountDb {

@@ -81,6 +81,8 @@ interface Client {
   color: string;
   /** Presence per board, once the tab sent presence:update. */
   presence: Map<string, Omit<Peer, 'id' | 'color'>>;
+  /** Account server: who opened the tab. Their account name is shown instead of the tab's. */
+  user?: { id: string; name: string };
 }
 
 /** Cursor colors, distinct in light and dark. */
@@ -142,13 +144,19 @@ export class Hub {
     }
   }
 
+  /** Close a person's tabs (removed from the team). */
+  disconnectUser(userId: string): void {
+    for (const client of this.clients)
+      if (client.user?.id === userId) client.socket.close(4003, 'removed from the team');
+  }
+
   /** Set by closeAll: tabs reconnecting during shutdown are turned away. */
   private closing = false;
 
   private nextColor = 0;
 
   /** A tab opened /ws for this workspace (the app's /ws route picks the hub). */
-  connect(socket: WebSocket): void {
+  connect(socket: WebSocket, user?: { id: string; name: string }): void {
     if (this.closing) {
       socket.terminate();
       return;
@@ -159,6 +167,7 @@ export class Hub {
       id: randomUUID().slice(0, 8),
       color: PEER_COLORS[this.nextColor++ % PEER_COLORS.length]!,
       presence: new Map(),
+      ...(user ? { user } : {}),
     };
     this.clients.add(client);
     socket.on('close', () => {
@@ -214,7 +223,7 @@ export class Hub {
         case 'presence:update': {
           if (!client.boards.has(msg.boardId)) break;
           client.presence.set(msg.boardId, {
-            name: msg.name,
+            name: client.user?.name ?? msg.name,
             ...(msg.pointer ? { pointer: msg.pointer } : {}),
             ...(msg.selection ? { selection: msg.selection } : {}),
           });
