@@ -25,6 +25,7 @@ import {
 } from '../inspector/model';
 import { acceptChanges, applyOps, select, setPosition, showToast, useApp } from '../state/store';
 import { acceptIdsFor, cardTouched, rowChanges } from '../inspector/review';
+import { codeView } from '../inspector/code';
 
 const TYPE_LABEL: Record<Card['type'], string> = {
   contract: 'API contract',
@@ -215,6 +216,7 @@ function CardPanel({ board, layout, card }: { board: Board; layout: Layout; card
       />
       <div className="insp-scroll">
         {cardTouched(board, card) && <ChangesSection board={board} card={card} />}
+        {card.type === 'function' && <CodeSection card={card} />}
         <Section title="Properties">
           {SCALARS[card.type].map((s) => (
             <Field
@@ -249,6 +251,30 @@ function CardPanel({ board, layout, card }: { board: Board; layout: Layout; card
         </div>
       </div>
     </>
+  );
+}
+
+/** Function cards: is the symbol still where the card says? (Phase 4, FR-17) */
+function CodeSection({ card }: { card: Extract<Card, { type: 'function' }> }) {
+  const status = useApp((s) => s.code[card.id]);
+  const view = codeView(card, status);
+  if (!view) return null;
+  return (
+    <Section
+      title="Code"
+      action={
+        view.fix && (
+          <button className="btn small primary" onClick={() => void save([view.fix!.op])}>
+            {view.fix.label}
+          </button>
+        )
+      }
+    >
+      <p className={`insp-code ${view.tone}`} role={view.tone === 'error' ? 'alert' : undefined}>
+        {view.tone === 'ok' ? '✓ ' : '⚠ '}
+        {view.text}
+      </p>
+    </Section>
   );
 }
 

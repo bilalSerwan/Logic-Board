@@ -61,6 +61,9 @@ export default function Canvas({ boardId, snapshot, theme, readOnly }: Props) {
   /** Review mode dims what did not change; read when cards are built. */
   const reviewRef = useRef(reviewMode);
   reviewRef.current = reviewMode;
+  const code = useApp((s) => s.code);
+  const codeRef = useRef(code);
+  codeRef.current = code;
   const pointerDown = useRef(false);
   const cardsPending = useRef(false);
 
@@ -84,7 +87,7 @@ export default function Canvas({ boardId, snapshot, theme, readOnly }: Props) {
 
   const rebuildCards = useCallback(() => {
     const { board, layout } = latest.current;
-    setCards(buildCardElements(board, layout, theme, { review: reviewRef.current }));
+    setCards(buildCardElements(board, layout, theme, { review: reviewRef.current, code: codeRef.current }));
     setCardCount(countCards(board, layout));
     applyCards();
   }, [theme, applyCards]);
@@ -159,14 +162,24 @@ export default function Canvas({ boardId, snapshot, theme, readOnly }: Props) {
     }
     if (moved) {
       latest.current = { board, layout: { ...layout, positions } };
-      setCards(buildCardElements(board, latest.current.layout, theme, { review: reviewRef.current }));
+      setCards(
+        buildCardElements(board, latest.current.layout, theme, {
+          review: reviewRef.current,
+          code: codeRef.current,
+        }),
+      );
     }
     return moved;
   }, [theme]);
 
   const initialData = useMemo(() => {
     const viewport = loadViewport(boardId);
-    setCards(buildCardElements(snapshot.board, snapshot.layout, theme, { review: reviewRef.current }));
+    setCards(
+      buildCardElements(snapshot.board, snapshot.layout, theme, {
+        review: reviewRef.current,
+        code: codeRef.current,
+      }),
+    );
     return {
       elements: [...cards.current, ...(snapshot.layout.free as unknown as ExcalidrawElement[])],
       appState: viewport
@@ -286,12 +299,13 @@ export default function Canvas({ boardId, snapshot, theme, readOnly }: Props) {
     rebuildCards();
   }, [theme, rebuildCards]);
 
-  const firstReview = useRef(reviewMode);
+  // Review mode and code warnings change how cards are drawn.
+  const drawn = useRef({ reviewMode, code });
   useEffect(() => {
-    if (reviewMode === firstReview.current) return;
-    firstReview.current = reviewMode;
+    if (drawn.current.reviewMode === reviewMode && drawn.current.code === code) return;
+    drawn.current = { reviewMode, code };
     rebuildCards();
-  }, [reviewMode, rebuildCards]);
+  }, [reviewMode, code, rebuildCards]);
 
   // ‹ › in the change-set bar: center the selected card.
   const focusRequest = useApp((s) => s.focusRequest);

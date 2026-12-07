@@ -1,3 +1,4 @@
+import type { CodeStatus } from '@logicboard/core/browser';
 import type { CardTokens } from '../../theme/tokens';
 
 /** What the canvas knows about any generated element (DESIGN §1, decision 4). */
@@ -29,6 +30,8 @@ export interface RenderContext {
   badges: boolean;
   /** Review mode: unchanged items are dimmed and changed rows show "was → now". */
   review?: boolean;
+  /** Function cards checked against the code: missing or moved symbols get a warning. */
+  code?: CodeStatus | undefined;
 }
 
 export const isLb = (el: { customData?: Record<string, unknown> | undefined | null }): boolean =>

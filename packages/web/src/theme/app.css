@@ -896,3 +896,21 @@ input.board-title {
   color: var(--lb-text-faint);
   font-size: 11.5px;
 }
+
+/* ---- code awareness ------------------------------------------------------------------------- */
+
+.insp-code {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.insp-code.ok {
+  color: var(--lb-text-muted);
+}
+.insp-code.warn {
+  color: var(--lb-changed);
+}
+.insp-code.error {
+  color: var(--lb-removed);
+}

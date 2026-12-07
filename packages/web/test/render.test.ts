@@ -184,6 +184,37 @@ describe('review mode', () => {
   });
 });
 
+describe('code warnings on function cards', () => {
+  const fnBoard = () =>
+    board(
+      [{ op: 'upsertFunction', name: 'useHomeHeader', file: 'src/home/useHomeHeader.ts', line: 4 }],
+      'human',
+    );
+  const draw = (code: Parameters<typeof renderBoard>[2]['code']) => {
+    const b = fnBoard();
+    return byId(renderBoard(b, layoutFor(b), { tokens: LIGHT, badges: true, code }));
+  };
+
+  test('found: the path shows the real line', () => {
+    expect(draw({ f1: { state: 'line', line: 9 } }).get('lb:f1:path')).toMatchObject({
+      text: 'src/home/useHomeHeader.ts:9',
+    });
+  });
+
+  test('missing or moved: dashed frame in the status color and a warning', () => {
+    const missing = draw({ f1: { state: 'missing' } });
+    expect(missing.get('lb:f1:frame')).toMatchObject({
+      strokeStyle: 'dashed',
+      strokeColor: LIGHT.status.removed.solid,
+    });
+    expect(missing.get('lb:f1:path')?.text).toMatch(/^⚠ not in useHomeHeader/);
+    const moved = draw({ f1: { state: 'moved', file: 'src/a.ts', line: 2 } });
+    expect(moved.get('lb:f1:path')).toMatchObject({ text: '⚠ moved to a.ts' });
+    expect(moved.get('lb:f1:frame')).toMatchObject({ strokeColor: LIGHT.status.changed.solid });
+    expect(draw(undefined).get('lb:f1:frame')?.strokeStyle).not.toBe('dashed');
+  });
+});
+
 describe('links and lanes', () => {
   test('arrows bind to rows, use the source color, and carry a label', () => {
     const ids = byId(render(board(VISA)));

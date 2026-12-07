@@ -28,6 +28,8 @@ function opacityOf(status: Status | undefined, ctx: RenderContext, normal = 100)
 const diffType = (ctx: RenderContext, type: string, was: string | undefined) =>
   ctx.review && was !== undefined && was !== type ? `${was || '∅'} → ${type}` : type;
 
+const baseName = (file: string) => file.split('/').pop() ?? file;
+
 /**
  * Cut a row label to fit. For "name: was → now" the old value is shortened first, then the name,
  * so the new value stays readable.
@@ -403,7 +405,21 @@ export function renderCard(card: Card, pos: { x: number; y: number }, ctx: Rende
       break;
     }
     case 'function': {
-      b.rect(frameId, box, frameStyle(t, 'function', 12), { role: 'frame' });
+      const code = ctx.code?.[card.id];
+      const broken = code?.state === 'missing' || code?.state === 'missing-file';
+      const moved = code?.state === 'moved';
+      b.rect(
+        frameId,
+        box,
+        broken || moved
+          ? {
+              ...frameStyle(t, 'function', 12),
+              strokeStyle: 'dashed',
+              strokeColor: t.status[broken ? 'removed' : 'changed'].solid,
+            }
+          : frameStyle(t, 'function', 12),
+        { role: 'frame' },
+      );
       b.rect(
         `lb:${card.id}:icon`,
         { x: x + 13, y: y + 12, w: 13, h: 17 },
@@ -424,13 +440,24 @@ export function renderCard(card: Card, pos: { x: number; y: number }, ctx: Rende
         { size: 15, font: 'code' },
         { role: 'title' },
       );
-      const path = `${card.file}${card.line ? `:${card.line}` : ''}`;
+      // Where the code is now: the real line, or a warning when the symbol is gone or moved.
+      const line = code && (code.state === 'ok' || code.state === 'line') ? code.line : card.line;
+      const path = `${card.file}${line ? `:${line}` : ''}`;
+      const room = charsFor(w - 24, 12, 'code');
       b.text(
         `lb:${card.id}:path`,
         x + 12,
         y + M.headerH - 2,
-        cutMiddle(path, charsFor(w - 24, 12, 'code')),
-        { size: 12, font: 'code', color: t.accent.function.stroke },
+        broken
+          ? cut(`⚠ ${code.state === 'missing-file' ? 'no file' : 'not in'} ${baseName(card.file)}`, room)
+          : moved
+            ? cut(`⚠ moved to ${baseName(code.file)}`, room)
+            : cutMiddle(path, room),
+        {
+          size: 12,
+          font: 'code',
+          color: broken ? t.status.removed.solid : moved ? t.status.changed.solid : t.accent.function.stroke,
+        },
         { role: 'title' },
       );
       if (card.description) {

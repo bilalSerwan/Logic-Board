@@ -41,7 +41,8 @@ async function sceneFor(boardId: string): Promise<{ elements: ExcalidrawElement[
     snapshot = await api.getBoard(boardId);
     free = snapshot.layout.free as unknown as ExcalidrawElement[];
   }
-  const cards = buildCardElements(snapshot.board, snapshot.layout, 'light');
+  const code = state.current?.boardId === boardId ? state.code : undefined;
+  const cards = buildCardElements(snapshot.board, snapshot.layout, 'light', { code });
   return { elements: [...cards, ...free], files };
 }
 

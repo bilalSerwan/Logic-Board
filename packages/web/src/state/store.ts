@@ -3,6 +3,7 @@ import type {
   BoardOpInput,
   BoardSnapshot,
   ChangeSetInfo,
+  CodeStatus,
   OpResult,
   ServerMessage,
   WorkspaceConfig,
@@ -40,6 +41,8 @@ export interface AppState {
   reviewMode: boolean;
   /** Bumped to ask the canvas to scroll the selection into view. */
   focusRequest: number;
+  /** The current board's Function cards checked against the code. */
+  code: CodeStatus;
 }
 
 export const connection = new Connection(defaultWsUrl());
@@ -66,6 +69,7 @@ export const useApp = create<AppState>(() => ({
   changesets: [],
   reviewMode: false,
   focusRequest: 0,
+  code: {},
 }));
 
 /** Listeners that need every server message for the current board (the canvas). */
@@ -98,6 +102,7 @@ export function selectBoard(id: string | undefined): void {
     boardError: undefined,
     selection: undefined,
     changesets: [],
+    code: {},
   });
   if (id) connection.send({ type: 'subscribe', boardId: id });
   const hash = id ? `#/b/${encodeURIComponent(id)}` : '';
@@ -138,6 +143,9 @@ function handle(msg: ServerMessage): void {
       break;
     case 'changesets:list':
       if (msg.boardId === state.currentId) useApp.setState({ changesets: msg.changesets });
+      break;
+    case 'code:status':
+      if (msg.boardId === state.currentId) useApp.setState({ code: msg.symbols });
       break;
     case 'export:request':
       // The server (MCP export_board, `logicboard export`) wants a picture drawn exactly like the canvas.
