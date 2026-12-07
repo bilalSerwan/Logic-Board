@@ -1234,3 +1234,20 @@ dialog.settings::backdrop {
   font-weight: 600;
   font-size: 13px;
 }
+.device-code {
+  margin: 0;
+  font-size: 26px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-align: center;
+  padding: 10px;
+  border-radius: var(--lb-radius);
+  background: var(--lb-surface-3);
+}
+.settings-hint code {
+  font-family: var(--lb-font-mono);
+  font-size: 11px;
+  background: var(--lb-surface-3);
+  padding: 1px 4px;
+  border-radius: 4px;
+}

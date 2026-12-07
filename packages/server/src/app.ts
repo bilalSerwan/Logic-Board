@@ -115,6 +115,7 @@ export async function buildApp(opts: AppOptions): Promise<{
         onWorkspaceCreated: ws.onWorkspaceCreated,
         ...(ws.code ? { code: ws.code } : {}),
         ...(opts.url ? { url: opts.url } : {}),
+        ...(req.user ? { person: req.user.name } : {}),
       };
     },
     // With a team token or accounts, remote agents are allowed: the token or session is the check.

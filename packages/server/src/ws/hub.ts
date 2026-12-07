@@ -343,6 +343,7 @@ export class Hub {
         id: cs.id,
         title: cs.title,
         client: cs.client,
+        person: cs.person,
         startedAt: cs.startedAt,
         endedAt: cs.endedAt,
         reviewedAt: cs.reviewedAt,

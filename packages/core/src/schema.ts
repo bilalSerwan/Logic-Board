@@ -210,6 +210,8 @@ export const ChangeSet = z.object({
   title: z.string().min(1).max(120),
   author: Author,
   client: z.string().optional(),
+  /** Account server: the person whose agent made the change ("Sara" via claude-code). */
+  person: z.string().optional(),
   startedAt: IsoDateTime,
   endedAt: IsoDateTime.optional(),
   /** Set when the person accepted the change in review mode. */

@@ -11,6 +11,8 @@ import { findRunningServer, type RuntimeInfo } from '../runtime.js';
 
 export interface BridgeOptions {
   root: string;
+  /** An account server instead of the repo's local server, with a personal API token. */
+  remote?: { url: string; token: string; team?: string | undefined };
   /** Command that starts the server in the background; default: this CLI with --no-open. */
   serverCommand?: { command: string; args: string[] };
   /** How long to wait for a started server. Default 20 s. */
@@ -58,9 +60,15 @@ export async function ensureServer(opts: BridgeOptions): Promise<RuntimeInfo> {
  */
 export async function runBridge(opts: BridgeOptions): Promise<{ close: () => Promise<void>; url: string }> {
   const log = opts.log ?? ((m: string) => process.stderr.write(`[logicboard] ${m}\n`));
-  const info = await ensureServer({ ...opts, log });
+  const info = opts.remote ? { url: opts.remote.url } : await ensureServer({ ...opts, log });
+  const headers = opts.remote
+    ? {
+        authorization: `Bearer ${opts.remote.token}`,
+        ...(opts.remote.team ? { 'x-logicboard-team': opts.remote.team } : {}),
+      }
+    : authHeaders((info as RuntimeInfo).token);
   const http = new StreamableHTTPClientTransport(new URL(`${info.url}/mcp`), {
-    requestInit: { headers: authHeaders(info.token) },
+    requestInit: { headers },
   });
   const stdio = new StdioServerTransport(
     opts.stdin as ConstructorParameters<typeof StdioServerTransport>[0],

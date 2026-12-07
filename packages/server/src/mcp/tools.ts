@@ -46,6 +46,8 @@ export interface McpContext {
   render?: Renderer;
   /** Function cards checked against the code, for warnings in get_board. */
   code?: CodeIndex;
+  /** Account server: the signed-in person, credited on change sets. */
+  person?: string;
 }
 
 export const SERVER_INSTRUCTIONS = `LogicBoard is a whiteboard with one board per feature. The person reviews your work there visually instead of reading long text.
@@ -142,7 +144,10 @@ export function createMcpServer(ctx: McpContext): McpServer {
     extra: (r: OpResult) => Record<string, unknown> = () => ({}),
   ) {
     const id = resolveBoardId(store, boardId);
-    const res = await store.apply(id, 'ai', [op], { ...(client() ? { client: client()! } : {}) });
+    const res = await store.apply(id, 'ai', [op], {
+      ...(client() ? { client: client()! } : {}),
+      ...(ctx.person ? { person: ctx.person } : {}),
+    });
     const r = res.results[0]!;
     const structured = {
       boardId: id,
@@ -346,7 +351,7 @@ export function createMcpServer(ctx: McpContext): McpServer {
     },
     ({ boardId, title }) => {
       const id = resolveBoardId(store, boardId);
-      const { changeset, previous } = store.beginChangeset(id, title, client());
+      const { changeset, previous } = store.beginChangeset(id, title, client(), ctx.person);
       return text(
         `Started change set ${changeset.id}.${previous ? ` Ended the previous one first: ${changesetText(previous)}` : ''}`,
         { changesetId: changeset.id, ...(previous ? { previous } : {}) },

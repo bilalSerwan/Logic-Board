@@ -300,7 +300,7 @@ export class BoardStore {
     id: string,
     author: Author,
     ops: BoardOpInput[],
-    opts: { client?: string } = {},
+    opts: { client?: string; person?: string } = {},
   ): Promise<ApplyResult> {
     const entry = this.get(id);
     const parsed = ops.map((op, i) => {
@@ -332,7 +332,7 @@ export class BoardStore {
     entry.board = next;
     let csId: string | undefined;
     if (author === 'ai') {
-      const open = this.ensureChangeset(id, opts.client);
+      const open = this.ensureChangeset(id, opts.client, opts.person);
       open.cs.ops.push(...changes);
       csId = open.cs.id;
       this.persistChangeset(open.cs);
@@ -360,11 +360,12 @@ export class BoardStore {
     boardId: string,
     title: string,
     client?: string,
+    person?: string,
   ): { changeset: ChangeSet; previous?: ChangeSetSummary } {
     this.get(boardId);
     const prev = this.open.get(boardId);
     const previous = prev ? this.endChangeset(prev.cs.id) : undefined;
-    const open = this.startChangeset(boardId, title, false, client);
+    const open = this.startChangeset(boardId, title, false, client, person);
     return { changeset: open.cs, ...(previous ? { previous } : {}) };
   }
 
@@ -396,11 +397,17 @@ export class BoardStore {
     return this.open.get(boardId)?.cs;
   }
 
-  private ensureChangeset(boardId: string, client?: string): OpenChangeset {
-    return this.open.get(boardId) ?? this.startChangeset(boardId, 'Untitled AI change', true, client);
+  private ensureChangeset(boardId: string, client?: string, person?: string): OpenChangeset {
+    return this.open.get(boardId) ?? this.startChangeset(boardId, 'Untitled AI change', true, client, person);
   }
 
-  private startChangeset(boardId: string, title: string, auto: boolean, client?: string): OpenChangeset {
+  private startChangeset(
+    boardId: string,
+    title: string,
+    auto: boolean,
+    client?: string,
+    person?: string,
+  ): OpenChangeset {
     const at = this.now();
     let id = changesetId(title, at);
     for (let i = 2; [...this.open.values()].some((o) => o.cs.id === id); i++)
@@ -411,6 +418,7 @@ export class BoardStore {
       title,
       author: 'ai',
       ...(client ? { client } : {}),
+      ...(person ? { person } : {}),
       startedAt: at.toISOString(),
       ops: [],
     };

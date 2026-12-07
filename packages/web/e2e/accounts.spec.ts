@@ -2,8 +2,12 @@
  * Phase 7: the account server. The first person signs up (admin), creates a board and an invite
  * link; a second person opens the link, signs up into the same team, and both edit the board.
  */
+import { spawn } from 'node:child_process';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
-import { startAccountServer } from './server';
+import { repoRoot, startAccountServer } from './server';
 
 let srv: Awaited<ReturnType<typeof startAccountServer>>;
 
@@ -68,4 +72,42 @@ test('sign up, invite by link, the second person joins and both edit', async ({ 
   await owner.getByRole('button', { name: 'Team', exact: true }).click();
   await expect(owner.getByRole('list', { name: 'Members' })).toContainText('Sara');
   await expect(owner.getByRole('list', { name: 'Members' })).toContainText('sara@example.com');
+});
+
+test('logicboard login: the CLI shows a code, the browser approves it', async ({ page }) => {
+  await page.goto(srv.url);
+  await signUp(page, 'dev@example.com', 'Dev');
+  await expect(page.getByRole('combobox', { name: 'Team' })).toBeVisible();
+
+  const configDir = await mkdtemp(join(tmpdir(), 'lb-e2e-config-'));
+  const cli = spawn(
+    process.execPath,
+    [join(repoRoot, 'packages', 'server', 'bin', 'logicboard.js'), 'login', srv.url, '--no-open'],
+    { env: { ...process.env, LOGICBOARD_CONFIG_DIR: configDir }, stdio: ['ignore', 'pipe', 'inherit'] },
+  );
+  let out = '';
+  cli.stdout!.on('data', (c: Buffer) => (out += c.toString()));
+  const exited = new Promise<number | null>((r) => cli.once('exit', r));
+  await expect.poll(() => /(http\S+#\/device\/\S+)/.exec(out)?.[1]).toBeTruthy();
+  const url = /(http\S+#\/device\/\S+)/.exec(out)![1]!;
+  const code = /approve code (\S+):/.exec(out)![1]!;
+
+  await page.goto(url);
+  await expect(page.getByRole('heading', { name: 'Approve a login' })).toBeVisible();
+  await expect(page.locator('.device-code')).toHaveText(code);
+  await page.getByRole('button', { name: 'Approve' }).click();
+  await expect(page.getByRole('heading', { name: 'Signed in' })).toBeVisible();
+
+  expect(await exited).toBe(0);
+  expect(out).toContain('Signed in to');
+  const saved = JSON.parse(await readFile(join(configDir, 'credentials.json'), 'utf8')) as {
+    servers: Record<string, { token: string }>;
+  };
+  expect(saved.servers[srv.url]?.token).toMatch(/^lbp_/);
+
+  // The token shows in Account settings.
+  await page.goto(srv.url);
+  await page.getByRole('button', { name: 'Dev' }).click();
+  await expect(page.getByRole('list', { name: 'API tokens' })).toContainText('logicboard CLI on');
+  await rm(configDir, { recursive: true, force: true });
 });

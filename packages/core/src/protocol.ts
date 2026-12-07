@@ -72,6 +72,7 @@ export interface ChangeSetInfo {
   id: string;
   title: string;
   client?: string | undefined;
+  person?: string | undefined;
   startedAt: string;
   endedAt?: string | undefined;
   reviewedAt?: string | undefined;

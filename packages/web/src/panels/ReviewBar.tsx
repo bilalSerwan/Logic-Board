@@ -46,7 +46,10 @@ export function ReviewBar() {
       <div className="rb-title">
         <strong>{latest?.title ?? 'Unreviewed changes'}</strong>
         <span className="rb-meta">
-          {latest?.client && <span className="chip ai">{latest.client}</span>}
+          {latest?.person && <span className="chip">{latest.person}</span>}
+          {latest?.client && (
+            <span className="chip ai">{latest.person ? `via ${latest.client}` : latest.client}</span>
+          )}
           {latest && ago(latest.endedAt ?? latest.startedAt)}
           {latest?.open && ' · in progress'}
           {unreviewed.length > 1 && ` · +${unreviewed.length - 1} earlier`}

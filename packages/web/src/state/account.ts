@@ -81,6 +81,13 @@ export function currentTeam(): Team | undefined {
   return teams.find((t) => t.id === (id && decodeURIComponent(id))) ?? teams[0];
 }
 
+export interface ApiToken {
+  id: string;
+  name: string;
+  createdAt: string;
+  lastUsedAt: string | null;
+}
+
 export const account = {
   async load(): Promise<AuthState['mode']> {
     const res = await fetch('/api/auth/state');
@@ -126,6 +133,18 @@ export const account = {
   useReset: async (token: string, password: string) =>
     signedIn(await call<Me>('POST', `/api/auth/reset/${encodeURIComponent(token)}`, { password })),
 
+  tokens: () => call<ApiToken[]>('GET', '/api/auth/tokens'),
+  createToken: (name: string) =>
+    call<{ token: string; info: ApiToken }>('POST', '/api/auth/tokens', { name }),
+  revokeToken: (id: string) => call('DELETE', `/api/auth/tokens/${encodeURIComponent(id)}`),
+  deviceInfo: (code: string) =>
+    call<{ userCode: string; client: string; device: string }>(
+      'GET',
+      `/api/auth/device/${encodeURIComponent(code)}`,
+    ),
+  approveDevice: (code: string) => call('POST', `/api/auth/device/${encodeURIComponent(code)}/approve`),
+  denyDevice: (code: string) => call('POST', `/api/auth/device/${encodeURIComponent(code)}/deny`),
+
   team: () => call<{ team: Team; members: Member[]; invites: Invite[] }>('GET', '/api/team'),
   renameTeam: (name: string) => call('PATCH', '/api/team', { name }),
   invite: (email: string, role: Role) =>
@@ -141,8 +160,10 @@ export const account = {
     ),
 };
 
-/** `#/invite/<token>` or `#/reset/<token>` links. */
-export function linkFromHash(): { kind: 'invite' | 'reset'; token: string } | undefined {
-  const m = /^#\/(invite|reset)\/([^/]+)$/.exec(location.hash);
-  return m ? { kind: m[1] as 'invite' | 'reset', token: decodeURIComponent(m[2]!) } : undefined;
+export type LinkKind = 'invite' | 'reset' | 'device';
+
+/** `#/invite/<token>`, `#/reset/<token>` or `#/device/<code>` (logicboard login) links. */
+export function linkFromHash(): { kind: LinkKind; token: string } | undefined {
+  const m = /^#\/(invite|reset|device)\/([^/]+)$/.exec(location.hash);
+  return m ? { kind: m[1] as LinkKind, token: decodeURIComponent(m[2]!) } : undefined;
 }

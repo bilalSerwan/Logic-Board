@@ -17,6 +17,10 @@ Usage
                                                       (every request needs the token; env LOGICBOARD_TOKEN)
   logicboard init [--cwd <dir>]                       Create .logicboard/ with a sample board
   logicboard mcp [--cwd <dir>]                        MCP server over stdio for AI agents (starts the board if needed)
+  logicboard mcp --server <url> [--team <id>]         Same, for a team's boards on an account server
+                                                      (uses your login, or env LOGICBOARD_API_TOKEN)
+  logicboard login <url>                              Sign this computer in to an account server (approve in the browser)
+  logicboard logout <url>                             Sign out and revoke this computer's token
   logicboard export <board> [--format md|prompt|png|svg|excalidraw] [--cwd <dir>]
                                                       Export a board to .logicboard/exports/ (default md;
                                                       prompt = text to paste into any AI chat;
@@ -41,6 +45,8 @@ export interface CliArgs {
   token: string | undefined;
   data: string | undefined;
   openSignup: boolean;
+  server: string | undefined;
+  team: string | undefined;
 }
 
 export function parseArgs(argv: string[]): CliArgs {
@@ -57,6 +63,8 @@ export function parseArgs(argv: string[]): CliArgs {
     token: process.env.LOGICBOARD_TOKEN || undefined,
     data: process.env.LOGICBOARD_DATA || undefined,
     openSignup: true,
+    server: process.env.LOGICBOARD_SERVER || undefined,
+    team: undefined,
   };
   const rest = [...argv];
   while (rest.length) {
@@ -69,13 +77,15 @@ export function parseArgs(argv: string[]): CliArgs {
     else if (arg === '--token') args.token = rest.shift();
     else if (arg === '--data') args.data = rest.shift();
     else if (arg === '--no-open-signup') args.openSignup = false;
+    else if (arg === '--server') args.server = rest.shift();
+    else if (arg === '--team') args.team = rest.shift();
     else if (arg === '--help' || arg === '-h') args.help = true;
     else if (arg === '--version' || arg === '-v') args.version = true;
     else if (arg.startsWith('-')) throw new Error(`Unknown option ${arg}\n\n${HELP}`);
     else if (
       args.command === 'start' &&
       args.positional.length === 0 &&
-      ['init', 'mcp', 'export', 'start', 'serve'].includes(arg)
+      ['init', 'mcp', 'export', 'start', 'serve', 'login', 'logout'].includes(arg)
     )
       args.command = arg;
     else args.positional.push(arg);
@@ -292,7 +302,38 @@ export async function main(argv = process.argv.slice(2)): Promise<void> {
       return init(findRoot(args.cwd));
     case 'mcp': {
       const { runBridge } = await import('./mcp/bridge.js');
+      if (args.server) {
+        const { serverUrl, tokenFor } = await import('./credentials.js');
+        const url = serverUrl(args.server);
+        const token = await tokenFor(url);
+        if (!token)
+          throw new Error(
+            `Not signed in to ${url}. Run: logicboard login ${url}  (or set LOGICBOARD_API_TOKEN)`,
+          );
+        await runBridge({ root: findRoot(args.cwd), remote: { url, token, team: args.team } });
+        return;
+      }
       await runBridge({ root: findRoot(args.cwd) });
+      return;
+    }
+    case 'login': {
+      const target = args.positional[0] ?? args.server;
+      if (!target) throw new Error('Usage: logicboard login <server url>');
+      const { login } = await import('./credentials.js');
+      await login(target, {
+        openBrowser: async (url) => {
+          if (!args.open) return;
+          const { default: open } = await import('open');
+          await open(url);
+        },
+      });
+      return;
+    }
+    case 'logout': {
+      const target = args.positional[0] ?? args.server;
+      if (!target) throw new Error('Usage: logicboard logout <server url>');
+      const { logout } = await import('./credentials.js');
+      await logout(target);
       return;
     }
     case 'serve':

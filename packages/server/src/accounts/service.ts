@@ -57,6 +57,13 @@ export interface InviteInfo {
   expiresAt: string;
 }
 
+export interface ApiToken {
+  id: string;
+  name: string;
+  createdAt: string;
+  lastUsedAt: string | null;
+}
+
 export const SESSION_DAYS = 30;
 export const INVITE_DAYS = 7;
 export const RESET_HOURS = 24;
@@ -562,5 +569,60 @@ export class Accounts {
       this.db.run('DELETE FROM sessions WHERE user_id = ?', user.id);
     });
     return user;
+  }
+
+  // ---- personal API tokens (agents, CLI, CI) ---------------------------------------
+
+  /** A token is shown once (lbp_…); only its hash is kept. */
+  createApiToken(userId: string, name: string): { token: string; info: ApiToken } {
+    const token = newSecret('lbp');
+    const info: ApiToken = {
+      id: newId('k'),
+      name: cleanName(name, 'Token name'),
+      createdAt: this.iso(),
+      lastUsedAt: null,
+    };
+    this.db.run(
+      'INSERT INTO api_tokens (id, user_id, name, token_hash, created_at) VALUES (?, ?, ?, ?, ?)',
+      info.id,
+      userId,
+      info.name,
+      sha256(token),
+      info.createdAt,
+    );
+    return { token, info };
+  }
+
+  apiTokens(userId: string): ApiToken[] {
+    return this.db.all<ApiToken>(
+      `SELECT id, name, created_at AS createdAt, last_used_at AS lastUsedAt FROM api_tokens
+       WHERE user_id = ? AND revoked_at IS NULL ORDER BY created_at DESC`,
+      userId,
+    );
+  }
+
+  revokeApiToken(userId: string, tokenId: string): void {
+    const r = this.db.run(
+      'UPDATE api_tokens SET revoked_at = ? WHERE id = ? AND user_id = ? AND revoked_at IS NULL',
+      this.iso(),
+      tokenId,
+      userId,
+    );
+    if (!r.changes) throw new LogicBoardError('NOT_FOUND', 'No such token.');
+  }
+
+  /** The person a token belongs to; records when it was last used (at most once a minute). */
+  tokenUser(token: string): { user: User; tokenId: string } | undefined {
+    const row = this.db.get<UserRow & { token_id: string; last_used_at: string | null }>(
+      `SELECT users.*, api_tokens.id AS token_id, api_tokens.last_used_at FROM api_tokens
+       JOIN users ON users.id = api_tokens.user_id
+       WHERE api_tokens.token_hash = ? AND api_tokens.revoked_at IS NULL`,
+      sha256(token),
+    );
+    if (!row) return undefined;
+    const at = this.iso();
+    if (!row.last_used_at || Date.parse(at) - Date.parse(row.last_used_at) > 60_000)
+      this.db.run('UPDATE api_tokens SET last_used_at = ? WHERE id = ?', at, row.token_id);
+    return { user: toUser(row), tokenId: row.token_id };
   }
 }

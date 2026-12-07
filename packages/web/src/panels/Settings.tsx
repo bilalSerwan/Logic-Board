@@ -3,6 +3,7 @@ import {
   account,
   currentTeam,
   useAccount,
+  type ApiToken,
   type Invite,
   type Member,
   type Role,
@@ -299,6 +300,7 @@ function AccountSettings() {
         />
         <button className="btn">Change</button>
       </form>
+      <ApiTokens />
       <h3>Sign out</h3>
       <div className="settings-row">
         <button className="btn" onClick={() => void run(account.signOut)}>
@@ -348,5 +350,85 @@ export function AccountBar() {
       </div>
       {open && <SettingsDialog tab={open} onClose={() => setOpen(undefined)} />}
     </div>
+  );
+}
+
+/** Personal API tokens for agents and scripts (logicboard login makes one per computer). */
+function ApiTokens() {
+  const [tokens, setTokens] = useState<ApiToken[]>();
+  const [name, setName] = useState('');
+  const [fresh, setFresh] = useState<string>();
+  const reload = useCallback(() => void run(account.tokens).then((t) => t && setTokens(t)), []);
+  useEffect(reload, [reload]);
+  return (
+    <>
+      <h3>API tokens</h3>
+      <p className="settings-hint">
+        For agents and scripts: send <code>Authorization: Bearer lbp_…</code>. Or run{' '}
+        <code>npx logicboard login {location.origin}</code> to make one for your computer.
+      </p>
+      <form
+        className="settings-row"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void run(() => account.createToken(name || 'API token')).then((r) => {
+            if (!r) return;
+            setFresh(r.token);
+            setName('');
+            reload();
+          });
+        }}
+      >
+        <input
+          className="insp-input"
+          placeholder="Token name, e.g. CI or Cursor"
+          aria-label="Token name"
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+        />
+        <button className="btn">Create token</button>
+      </form>
+      {fresh && (
+        <div className="link-box" role="status">
+          <span className="settings-hint">Copy it now: it is shown only once.</span>
+          <div className="settings-row">
+            <input
+              className="insp-input mono"
+              readOnly
+              value={fresh}
+              aria-label="New token"
+              onFocus={(e) => e.currentTarget.select()}
+            />
+            <button className="btn" onClick={() => void copy(fresh, 'Token')}>
+              Copy
+            </button>
+          </div>
+        </div>
+      )}
+      {tokens && tokens.length > 0 && (
+        <ul className="member-list" aria-label="API tokens">
+          {tokens.map((t) => (
+            <li key={t.id}>
+              <span className="member-name">
+                {t.name}
+                <span className="settings-hint">
+                  created {new Date(t.createdAt).toLocaleDateString()} ·{' '}
+                  {t.lastUsedAt ? `last used ${new Date(t.lastUsedAt).toLocaleString()}` : 'never used'}
+                </span>
+              </span>
+              <button
+                className="btn"
+                onClick={() => {
+                  if (confirm(`Revoke "${t.name}"? Agents using it stop working.`))
+                    void run(() => account.revokeToken(t.id)).then(reload);
+                }}
+              >
+                Revoke
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </>
   );
 }

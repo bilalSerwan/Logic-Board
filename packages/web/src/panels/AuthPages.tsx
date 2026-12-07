@@ -43,6 +43,12 @@ const goToBoards = () => {
   location.reload();
 };
 
+/** After signing in: back to a login approval that was waiting, else the boards. */
+const afterSignIn = () => {
+  if (location.hash.startsWith('#/device/')) location.reload();
+  else goToBoards();
+};
+
 /** Signed out. With an invite token, signing up or in joins that team. */
 export function SignInPage({ invite }: { invite?: string | undefined }) {
   const { signupOpen, firstUser } = useAccount();
@@ -62,7 +68,7 @@ export function SignInPage({ invite }: { invite?: string | undefined }) {
       await account.signIn(email, password);
       if (invite && info.data) await account.acceptInvite(invite);
     }
-    goToBoards();
+    afterSignIn();
   });
 
   const title = firstUser
@@ -233,6 +239,72 @@ export function ResetPage({ token }: { token: string }) {
           Save password
         </button>
       </form>
+    </AuthCard>
+  );
+}
+
+/** `logicboard login`: the CLI shows a code; the signed-in person approves it here. */
+export function DevicePage({ code }: { code: string }) {
+  const user = useAccount((s) => s.user);
+  const [info, setInfo] = useState<{ userCode: string; client: string; device: string }>();
+  const [problem, setProblem] = useState<string>();
+  const [done, setDone] = useState<'approved' | 'denied'>();
+  useEffect(() => {
+    account.deviceInfo(code).then(setInfo, (err: Error) => setProblem(err.message));
+  }, [code]);
+  const { error, busy, submit } = useSubmit(async () => {
+    await account.approveDevice(code);
+    setDone('approved');
+  });
+  return (
+    <AuthCard
+      title={done === 'approved' ? 'Signed in' : done === 'denied' ? 'Login denied' : 'Approve a login'}
+    >
+      {problem && <p className="auth-error">{problem}</p>}
+      {done === 'approved' && (
+        <p className="auth-hint">
+          You can go back to your terminal. The token is listed in Account settings, where you can revoke it.
+        </p>
+      )}
+      {done === 'denied' && <p className="auth-hint">Nothing was signed in.</p>}
+      {info && !done && (
+        <>
+          <p className="auth-hint">
+            <strong>{info.client}</strong>
+            {info.device ? ` on ${info.device}` : ''} wants to use LogicBoard as {user?.name} ({user?.email}).
+            Only approve if this code matches the one in your terminal:
+          </p>
+          <p className="device-code mono">{info.userCode}</p>
+          {error && (
+            <p className="auth-error" role="alert">
+              {error}
+            </p>
+          )}
+          <form className="auth-form" onSubmit={(e) => void submit(e)}>
+            <button className="btn primary auth-submit" disabled={busy}>
+              Approve
+            </button>
+          </form>
+          <p className="auth-switch">
+            <button
+              className="linkish"
+              onClick={() =>
+                void account.denyDevice(code).then(
+                  () => setDone('denied'),
+                  () => setDone('denied'),
+                )
+              }
+            >
+              Deny
+            </button>
+          </p>
+        </>
+      )}
+      <p className="auth-switch">
+        <button className="linkish" onClick={goToBoards}>
+          Back to my boards
+        </button>
+      </p>
     </AuthCard>
   );
 }

@@ -56,6 +56,8 @@ declare module 'fastify' {
     team?: TeamInfo;
     /** The session token (cookie) when the request was signed in with one. */
     sessionToken?: string;
+    /** The personal API token's id when the request was signed in with one (lbp_…). */
+    apiTokenId?: string;
   }
 }
 
