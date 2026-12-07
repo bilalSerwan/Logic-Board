@@ -15,6 +15,7 @@ import {
   VERSION,
   boardSummary,
   cardLabel,
+  describeCodeStatus,
   slugify,
   splitRef,
   type Board,
@@ -26,6 +27,7 @@ import {
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
 import { z } from 'zod';
+import type { CodeIndex } from '../code.js';
 import { EXPORT_FORMATS, exportBoard, type Renderer } from '../export.js';
 import { RawElementInput, toExcalidraw } from './raw.js';
 
@@ -37,6 +39,8 @@ export interface McpContext {
   onWorkspaceCreated?: () => Promise<void>;
   /** Draws PNG / SVG / .excalidraw in an open browser tab. */
   render?: Renderer;
+  /** Function cards checked against the code, for warnings in get_board. */
+  code?: CodeIndex;
 }
 
 export const SERVER_INSTRUCTIONS = `LogicBoard is a whiteboard with one board per feature. The person reviews your work there visually instead of reading long text.
@@ -208,8 +212,13 @@ export function createMcpServer(ctx: McpContext): McpServer {
           structuredContent: { boardId: id, rev, path: r.path },
         };
       }
-      if (format === 'json') return text(JSON.stringify(board, null, 2), { board, rev });
-      return text(boardSummary(board), {
+      const symbols = ctx.code ? await ctx.code.get(id) : undefined;
+      if (format === 'json') return text(JSON.stringify(board, null, 2), { board, rev, code: symbols });
+      const problems = symbols ? describeCodeStatus(board, symbols) : [];
+      const summary = problems.length
+        ? `${boardSummary(board)}\n\nCode check (fix the cards with update_card, or run sync_from_code):\n${problems.map((p) => `- ${p}`).join('\n')}`
+        : boardSummary(board);
+      return text(summary, {
         boardId: id,
         rev,
         cards: board.cards.length,

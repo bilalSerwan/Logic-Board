@@ -312,3 +312,28 @@ describe('exports drawn by the tab', () => {
     expect(await md.text()).toMatch(/^# Live/);
   });
 });
+
+describe('code awareness', () => {
+  test('function cards are checked against the code, live as files change', async () => {
+    const { mkdir } = await import('node:fs/promises');
+    const { join } = await import('node:path');
+    await mkdir(join(root, 'src'), { recursive: true });
+    const file = join(root, 'src', 'renew.ts');
+    await writeFile(file, 'export async function toggleAutoRenew() {}\n');
+    await server.store.apply('live', 'human', [
+      { op: 'upsertFunction', name: 'toggleAutoRenew', file: 'src/renew.ts' },
+    ]);
+    const c = await connect();
+    c.send({ type: 'subscribe', boardId: 'live' });
+    expect(await c.waitFor('code:status', (m) => !!m.symbols.f1)).toMatchObject({
+      symbols: { f1: { state: 'ok', line: 1 } },
+    });
+
+    // Rename the function in the code → the card is reported missing, without touching the board.
+    const from = c.messages.length;
+    await writeFile(file, 'export async function setAutoRenew() {}\n');
+    expect(
+      await c.waitFor('code:status', (m) => m.symbols.f1?.state === 'missing', { from, timeout: 5000 }),
+    ).toBeTruthy();
+  });
+});

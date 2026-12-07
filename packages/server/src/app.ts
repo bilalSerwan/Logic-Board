@@ -4,6 +4,7 @@ import fastifyStatic from '@fastify/static';
 import fastifyWebsocket from '@fastify/websocket';
 import { LogicBoardError, type BoardStore, type BrowserExportFormat } from '@logicboard/core';
 import Fastify, { type FastifyInstance } from 'fastify';
+import { CodeIndex } from './code.js';
 import { registerRoutes } from './http/routes.js';
 import { registerMcp } from './mcp/http.js';
 import { Hub } from './ws/hub.js';
@@ -16,6 +17,8 @@ export interface AppOptions {
   onWorkspaceCreated?: () => Promise<void>;
   /** Base URL once listening, for links in MCP results. */
   url?: () => string | undefined;
+  /** Watch the folders Function cards point at (default true). Tests turn it off. */
+  watchCode?: boolean;
 }
 
 const STATUS_BY_CODE: Record<string, number> = {
@@ -28,9 +31,11 @@ const STATUS_BY_CODE: Record<string, number> = {
 
 export async function buildApp(
   opts: AppOptions,
-): Promise<{ app: FastifyInstance; hub: Hub; mcp: ReturnType<typeof registerMcp> }> {
+): Promise<{ app: FastifyInstance; hub: Hub; mcp: ReturnType<typeof registerMcp>; code: CodeIndex }> {
   const app = Fastify({ logger: opts.logger ?? false, bodyLimit: 1024 * 1024 });
-  const hub = new Hub(opts.store);
+  const code = new CodeIndex(opts.store, { watch: opts.watchCode ?? true });
+  const hub = new Hub(opts.store, code);
+  void code.start();
 
   app.addContentTypeParser(
     /^image\//,
@@ -61,9 +66,13 @@ export async function buildApp(
     store: opts.store,
     onWorkspaceCreated,
     render,
+    code,
     ...(opts.url ? { url: opts.url } : {}),
   });
-  app.addHook('onClose', async () => mcp.close());
+  app.addHook('onClose', async () => {
+    await mcp.close();
+    await code.close();
+  });
 
   if (opts.webDir && existsSync(join(opts.webDir, 'index.html'))) {
     await app.register(fastifyStatic, { root: opts.webDir, wildcard: false });
@@ -86,5 +95,5 @@ export async function buildApp(
     });
   }
 
-  return { app, hub, mcp };
+  return { app, hub, mcp, code };
 }

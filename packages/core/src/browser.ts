@@ -11,3 +11,4 @@ export * from './changeset/changeset.js';
 export * from './summary/board-summary.js';
 export * from './export/markdown.js';
 export * from './layout/metrics.js';
+export * from './code/symbols.js';

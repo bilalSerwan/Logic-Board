@@ -12,6 +12,7 @@ import {
 import type { FastifyInstance } from 'fastify';
 import type { WebSocket } from 'ws';
 import { z } from 'zod';
+import type { CodeIndex } from '../code.js';
 
 const ClientMessageSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('subscribe'), boardId: z.string() }),
@@ -81,7 +82,13 @@ export class Hub {
     { resolve: (r: RenderedExport) => void; reject: (e: Error) => void; timer: ReturnType<typeof setTimeout> }
   >();
 
-  constructor(private readonly store: BoardStore) {
+  constructor(
+    private readonly store: BoardStore,
+    private readonly code?: CodeIndex,
+  ) {
+    code?.onChange((boardId, symbols) =>
+      this.broadcastBoard(boardId, { type: 'code:status', boardId, symbols }),
+    );
     store.on((event) => {
       if (event.type === 'list') this.broadcast({ type: 'boards:list', boards: store.list() });
       else if (event.type === 'error')
@@ -155,6 +162,11 @@ export class Hub {
           client.boards.add(msg.boardId);
           this.send(client, { type: 'board:snapshot', boardId: msg.boardId, board, layout, rev });
           void this.sendChangesets(msg.boardId, client);
+          if (this.code)
+            void this.code
+              .get(msg.boardId)
+              .then((symbols) => this.send(client, { type: 'code:status', boardId: msg.boardId, symbols }))
+              .catch(() => {});
           break;
         }
         case 'unsubscribe':

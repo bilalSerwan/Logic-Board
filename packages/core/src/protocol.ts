@@ -67,7 +67,26 @@ export type ServerMessage =
   /** The board's change sets, newest first. Sent on subscribe and whenever they change. */
   | { type: 'changesets:list'; boardId: string; changesets: ChangeSetInfo[] }
   /** Draw this board in the page and answer with export:result (used by MCP and the CLI). */
-  | { type: 'export:request'; requestId: string; boardId: string; format: BrowserExportFormat };
+  | { type: 'export:request'; requestId: string; boardId: string; format: BrowserExportFormat }
+  /** Where each Function card's symbol is in the code. Sent on subscribe and when code or cards change. */
+  | { type: 'code:status'; boardId: string; symbols: CodeStatus };
+
+// ---- code awareness -----------------------------------------------------------
+
+/**
+ * A Function card checked against the code: `ok` (declared at the card's line, or the card has no
+ * line), `line` (declared, at another line), `moved` (no longer in its file, found in a nearby
+ * file), `missing` (the file exists, the symbol is not declared there), `missing-file`.
+ */
+export type SymbolStatus =
+  | { state: 'ok'; line: number }
+  | { state: 'line'; line: number }
+  | { state: 'moved'; file: string; line: number }
+  | { state: 'missing' }
+  | { state: 'missing-file' };
+
+/** Function card id → status. Cards whose code was not checked are left out. */
+export type CodeStatus = Record<string, SymbolStatus>;
 
 // ---- REST bodies --------------------------------------------------------------
 
