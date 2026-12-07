@@ -5,6 +5,7 @@ import { Inspector, composeNote } from './panels/Inspector';
 import { ReviewBar } from './panels/ReviewBar';
 import { Sidebar } from './panels/Sidebar';
 import { TopBar } from './panels/TopBar';
+import { startScreenshotPaste } from './state/screenshots';
 import { useEffectiveTheme } from './theme/useTheme';
 
 const Canvas = lazy(() => import('./canvas/Canvas'));
@@ -16,6 +17,7 @@ export function App() {
   const connected = useApp((s) => s.connected);
   const toast = useApp((s) => s.toast);
 
+  useEffect(() => startScreenshotPaste(), []);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement;

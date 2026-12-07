@@ -106,10 +106,7 @@ export const SCALARS: Record<
     { key: 'endpoint', label: 'Endpoint', mono: true },
     { key: 'description', label: 'Description', multiline: true, optional: true },
   ],
-  screen: [
-    { key: 'name', label: 'Name' },
-    { key: 'screenshot', label: 'Screenshot (assets/…)', mono: true, optional: true },
-  ],
+  screen: [{ key: 'name', label: 'Name' }],
   rule: [
     { key: 'text', label: 'Rule', multiline: true },
     { key: 'condition', label: 'Condition', mono: true, multiline: true, optional: true },

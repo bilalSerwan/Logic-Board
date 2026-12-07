@@ -137,12 +137,24 @@ export class Hub {
       p.reject(new LogicBoardError('UNAVAILABLE', 'The server is shutting down.'));
     }
     this.exports.clear();
-    for (const client of this.clients) client.socket.close(1001, 'server shutting down');
+    this.closing = true;
+    for (const client of this.clients) {
+      client.socket.close(1001, 'server shutting down');
+      // Do not wait for the browser's close handshake: it may be busy or already reconnecting.
+      setTimeout(() => client.socket.terminate(), 200).unref();
+    }
   }
+
+  /** Set by closeAll: tabs reconnecting during shutdown are turned away. */
+  private closing = false;
 
   private nextColor = 0;
 
   private connect(socket: WebSocket): void {
+    if (this.closing) {
+      socket.terminate();
+      return;
+    }
     const client: Client = {
       socket,
       boards: new Set(),

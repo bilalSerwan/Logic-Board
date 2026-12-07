@@ -35,7 +35,8 @@ const STATUS_BY_CODE: Record<string, number> = {
 export async function buildApp(
   opts: AppOptions,
 ): Promise<{ app: FastifyInstance; hub: Hub; mcp: ReturnType<typeof registerMcp>; code: CodeIndex }> {
-  const app = Fastify({ logger: opts.logger ?? false, bodyLimit: 1024 * 1024 });
+  // forceCloseConnections: on shutdown, close idle keep-alive connections instead of waiting for them.
+  const app = Fastify({ logger: opts.logger ?? false, bodyLimit: 1024 * 1024, forceCloseConnections: true });
   registerAuth(app, opts.token);
   const code = new CodeIndex(opts.store, { watch: opts.watchCode ?? true });
   const hub = new Hub(opts.store, code);

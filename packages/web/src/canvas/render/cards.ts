@@ -106,6 +106,14 @@ class CardBuilder {
     this.add({ id, type: 'rectangle', x: b.x, y: b.y, width: b.w, height: b.h, ...style }, tag, opts);
   }
 
+  image(id: string, b: Box, fileId: string, tag: Omit<LbTag, 'cardId'>) {
+    this.add(
+      { id, type: 'image', x: b.x, y: b.y, width: b.w, height: b.h, fileId, status: 'saved', scale: [1, 1] },
+      tag,
+      { locked: true },
+    );
+  }
+
   shape(
     type: 'ellipse' | 'diamond',
     id: string,
@@ -183,6 +191,41 @@ function frameStyle(t: CardTokens, type: keyof CardTokens['accent'], radius: num
 }
 
 /** Rows of fields, elements or keys: a tinted rectangle (the arrow target) plus its text. */
+/** A Screen card's screenshot, fitted inside its box without stretching; a placeholder until it loads. */
+function screenshot(b: CardBuilder, path: string) {
+  const { x, y, w } = b.box;
+  const area = { x: x + 12, y: y + METRICS.screenTopH, w: w - 24, h: METRICS.screenShotH };
+  const shot = b.ctx.screenshots?.[path];
+  if (shot && shot.width > 0 && shot.height > 0) {
+    const scale = Math.min(area.w / shot.width, area.h / shot.height);
+    const iw = Math.round(shot.width * scale);
+    const ih = Math.round(shot.height * scale);
+    b.image(
+      `lb:${b.id}:shot`,
+      { x: area.x + Math.round((area.w - iw) / 2), y: area.y + Math.round((area.h - ih) / 2), w: iw, h: ih },
+      shot.fileId,
+      { role: 'image' },
+    );
+    return;
+  }
+  b.rect(
+    `lb:${b.id}:shot`,
+    area,
+    {
+      strokeColor: b.t.border,
+      backgroundColor: b.t.surface,
+      strokeStyle: 'dashed',
+      roundness: { type: 3, value: 8 },
+    },
+    { role: 'image' },
+    { locked: true },
+  );
+  b.text(`lb:${b.id}:shot:text`, area.x + 12, area.y + area.h / 2 - 9, `▣ ${cutMiddle(path, 22)}`, {
+    size: 12,
+    color: b.t.textMuted,
+  });
+}
+
 function rows(
   b: CardBuilder,
   items: Array<{ name: string; label: string; status?: Status | undefined }>,
@@ -364,18 +407,18 @@ export function renderCard(card: Card, pos: { x: number; y: number }, ctx: Rende
       );
       const n = card.elements.length;
       b.text(`lb:${card.id}:count`, x + w - 62, y + 31, `${n} el.`, { size: 12, color: t.textMuted });
+      let top: number = M.screenTopH;
+      if (card.screenshot) {
+        screenshot(b, card.screenshot);
+        top += M.screenShotH + M.pad;
+      }
       rows(
         b,
         card.elements.map((e) => ({ name: e.name, label: e.name, status: e.status })),
-        M.screenTopH,
+        top,
         10,
         'ui',
       );
-      if (card.screenshot)
-        b.text(`lb:${card.id}:shot`, x + 16, y + h - 34, `▣ ${cutMiddle(card.screenshot, 22)}`, {
-          size: 12,
-          color: t.textMuted,
-        });
       break;
     }
     case 'rule': {

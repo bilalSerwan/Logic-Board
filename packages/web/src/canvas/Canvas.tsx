@@ -17,6 +17,7 @@ import {
   useApp,
 } from '../state/store';
 import { buildCardElements, countCards, isLb } from './cardScene';
+import { screenshotFileId, type Screenshot } from './render/types';
 import { FreeSync } from './sync';
 
 interface Props {
@@ -38,6 +39,15 @@ function loadViewport(boardId: string): Viewport | undefined {
     return undefined;
   }
 }
+
+/** Natural size of an image. */
+const imageSize = (src: string) =>
+  new Promise<{ width: number; height: number }>((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => resolve({ width: img.naturalWidth, height: img.naturalHeight });
+    img.onerror = () => reject(new Error('not an image'));
+    img.src = src;
+  });
 
 const blobToDataUrl = (blob: Blob) =>
   new Promise<DataURL>((resolve, reject) => {
@@ -73,6 +83,9 @@ export default function Canvas({ boardId, snapshot, theme, readOnly }: Props) {
   const code = useApp((s) => s.code);
   const codeRef = useRef(code);
   codeRef.current = code;
+  /** Screen card screenshots loaded so far, by asset path (FR-10). */
+  const shotsRef = useRef<Record<string, Screenshot>>({});
+  const shotsLoading = useRef(new Set<string>());
   const pointerDown = useRef(false);
   const cardsPending = useRef(false);
 
@@ -96,13 +109,61 @@ export default function Canvas({ boardId, snapshot, theme, readOnly }: Props) {
 
   const rebuildCards = useCallback(() => {
     const { board, layout } = latest.current;
-    setCards(buildCardElements(board, layout, theme, { review: reviewRef.current, code: codeRef.current }));
+    setCards(
+      buildCardElements(board, layout, theme, {
+        review: reviewRef.current,
+        code: codeRef.current,
+        screenshots: shotsRef.current,
+      }),
+    );
     setCardCount(countCards(board, layout));
     applyCards();
   }, [theme, applyCards]);
 
   const rebuildRef = useRef(rebuildCards);
   rebuildRef.current = rebuildCards;
+
+  /** Load the screenshots of Screen cards the canvas does not have yet, then draw them. */
+  const loadScreenshots = useCallback(async () => {
+    const excalidraw = apiRef.current;
+    if (!excalidraw) return;
+    const paths = latest.current.board.cards.flatMap((c) =>
+      c.type === 'screen' && c.screenshot ? [c.screenshot] : [],
+    );
+    const missing = paths.filter((p) => !shotsRef.current[p] && !shotsLoading.current.has(p));
+    if (!missing.length) return;
+    const loaded = await Promise.all(
+      missing.map(async (path) => {
+        shotsLoading.current.add(path);
+        try {
+          const res = await fetch(api.assetUrl(boardId, path));
+          if (!res.ok) return undefined;
+          const blob = await res.blob();
+          const dataURL = await blobToDataUrl(blob);
+          const size = await imageSize(dataURL);
+          const fileId = screenshotFileId(path);
+          assets.current.set(fileId, { mimeType: blob.type || 'image/png', path }); // never re-uploaded
+          excalidraw.addFiles([
+            {
+              id: fileId as FileId,
+              mimeType: (blob.type || 'image/png') as never,
+              dataURL,
+              created: Date.now(),
+            },
+          ]);
+          return [path, { fileId, ...size }] as const;
+        } catch {
+          return undefined;
+        } finally {
+          shotsLoading.current.delete(path);
+        }
+      }),
+    );
+    const ok = loaded.filter((x) => x !== undefined);
+    if (!ok.length) return;
+    shotsRef.current = { ...shotsRef.current, ...Object.fromEntries(ok) };
+    rebuildRef.current();
+  }, [boardId]);
 
   /** Card or note id an element belongs to, if it is one of ours (not a link or lane). */
   const itemOf = (el: ExcalidrawElement): string | undefined => {
@@ -175,6 +236,7 @@ export default function Canvas({ boardId, snapshot, theme, readOnly }: Props) {
         buildCardElements(board, latest.current.layout, theme, {
           review: reviewRef.current,
           code: codeRef.current,
+          screenshots: shotsRef.current,
         }),
       );
     }
@@ -187,6 +249,7 @@ export default function Canvas({ boardId, snapshot, theme, readOnly }: Props) {
       buildCardElements(snapshot.board, snapshot.layout, theme, {
         review: reviewRef.current,
         code: codeRef.current,
+        screenshots: shotsRef.current,
       }),
     );
     return {
@@ -263,6 +326,7 @@ export default function Canvas({ boardId, snapshot, theme, readOnly }: Props) {
         send: (msg) => connection.send(msg),
       });
       void loadFiles(snapshot.layout.files);
+      void loadScreenshots();
       // First visit to a board: fit the whole board in view, but never zoom in past 100%.
       if (!loadViewport(boardId)) {
         setTimeout(() => {
@@ -292,6 +356,7 @@ export default function Canvas({ boardId, snapshot, theme, readOnly }: Props) {
           rebuildCards();
           sync.onRemote({ rev: msg.rev, elements: msg.layout.free as unknown as ExcalidrawElement[] });
           void loadFiles(msg.layout.files);
+          void loadScreenshots();
           setCount(freeElements().filter((el) => !el.isDeleted).length);
         } else if (msg.type === 'layout:ack') {
           sync.onAck(msg.rev);
@@ -299,7 +364,7 @@ export default function Canvas({ boardId, snapshot, theme, readOnly }: Props) {
           sync.onConflict();
         }
       }),
-    [loadFiles, rebuildCards],
+    [loadFiles, loadScreenshots, rebuildCards],
   );
 
   // Cards are drawn with the theme's own colors (not Excalidraw's invert), so rebuild on theme change.

@@ -1,6 +1,15 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { BoardOp, Board, Layout, SCHEMA_VERSION, applyOp, type BoardOpInput } from '@logicboard/core/browser';
+import {
+  BoardOp,
+  Board,
+  Layout,
+  METRICS,
+  SCHEMA_VERSION,
+  applyOp,
+  cardGeometry,
+  type BoardOpInput,
+} from '@logicboard/core/browser';
 import { describe, expect, test } from 'vitest';
 import { cut, cutMiddle, wrap } from '../src/canvas/render/text';
 import { renderBoard } from '../src/canvas/render/scene';
@@ -290,5 +299,36 @@ describe('tokens', () => {
     }
     expect(cardTokens('light')).toBe(LIGHT);
     expect(cardTokens('dark').accent.contract.fill).toBe(forDarkCanvas(DARK.accent.contract.fill));
+  });
+});
+
+describe('Screen card screenshots (FR-10)', () => {
+  const withShot = () =>
+    board([{ op: 'upsertScreen', name: 'Home', elements: ['titleLabel'], screenshot: 'assets/shot-s1.png' }]);
+
+  test('the card grows by the picture box and the rows move below it', () => {
+    const plain = cardGeometry(board([{ op: 'upsertScreen', name: 'Home', elements: ['titleLabel'] }]).cards[0]!);
+    const shot = cardGeometry(withShot().cards[0]!);
+    expect(shot.rows[0]!.y - plain.rows[0]!.y).toBe(METRICS.screenShotH + METRICS.pad);
+    expect(shot.h).toBeGreaterThan(plain.h);
+  });
+
+  test('a loaded picture is fitted inside the box without stretching; a placeholder until then', () => {
+    const b = withShot();
+    const placeholder = render(b).find((e) => e.id === 'lb:s1:shot')!;
+    expect(placeholder.type).toBe('rectangle');
+
+    const els = renderBoard(b, layoutFor(b), {
+      tokens: LIGHT,
+      badges: true,
+      screenshots: { 'assets/shot-s1.png': { fileId: 'f1', width: 1170, height: 2532 } }, // a phone screenshot
+    });
+    const img = els.find((e) => e.id === 'lb:s1:shot')!;
+    expect(img).toMatchObject({ type: 'image', fileId: 'f1', locked: true, customData: { lb: { role: 'image' } } });
+    const w = img.width as number;
+    const h = img.height as number;
+    expect(h).toBe(METRICS.screenShotH); // tall picture: limited by height
+    expect(Math.abs(w / h - 1170 / 2532)).toBeLessThan(0.01);
+    expect(w).toBeLessThanOrEqual(METRICS.screenW - 24);
   });
 });

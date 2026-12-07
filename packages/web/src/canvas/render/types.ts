@@ -4,7 +4,7 @@ import type { CardTokens } from '../../theme/tokens';
 /** What the canvas knows about any generated element (DESIGN §1, decision 4). */
 export interface LbTag {
   cardId: string;
-  role: 'frame' | 'title' | 'row' | 'badge' | 'icon' | 'text' | 'link' | 'lane';
+  role: 'frame' | 'title' | 'row' | 'badge' | 'icon' | 'text' | 'link' | 'lane' | 'image';
   sub?: string;
 }
 
@@ -14,7 +14,7 @@ export interface LbTag {
  */
 export interface SkeletonBase {
   id: string;
-  type: 'rectangle' | 'ellipse' | 'diamond' | 'text' | 'arrow' | 'line';
+  type: 'rectangle' | 'ellipse' | 'diamond' | 'text' | 'arrow' | 'line' | 'image';
   x: number;
   y: number;
   [key: string]: unknown;
@@ -32,7 +32,18 @@ export interface RenderContext {
   review?: boolean;
   /** Function cards checked against the code: missing or moved symbols get a warning. */
   code?: CodeStatus | undefined;
+  /** Loaded Screen card screenshots by asset path, with their natural size (FR-10). */
+  screenshots?: Record<string, Screenshot> | undefined;
 }
+
+export interface Screenshot {
+  fileId: string;
+  width: number;
+  height: number;
+}
+
+/** The Excalidraw file id of a Screen card screenshot: stable per asset path. */
+export const screenshotFileId = (path: string): string => `lbshot_${path.replace(/[^A-Za-z0-9]/g, '_')}`;
 
 export const isLb = (el: { customData?: Record<string, unknown> | undefined | null }): boolean =>
   !!el.customData && 'lb' in el.customData;

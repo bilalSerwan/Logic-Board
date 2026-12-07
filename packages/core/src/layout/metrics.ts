@@ -15,6 +15,8 @@ export const METRICS = {
   screenMinH: 434,
   /** Screen: notch + name before the first element row. */
   screenTopH: 64,
+  /** Screen with a screenshot: the picture's box below the name (FR-10), then the element rows. */
+  screenShotH: 300,
   stateTopH: 16,
   noteW: 200,
   noteMinH: 120,
@@ -94,11 +96,12 @@ export function cardGeometry(card: Card): CardGeometry {
       return { w: M.cardW, h: top + Math.max(1, rows.length) * M.rowH + M.pad, rows };
     }
     case 'screen': {
+      const top = M.screenTopH + (card.screenshot ? M.screenShotH + M.pad : 0);
       const rows = rowsFrom(
         card.elements.map((e) => e.name),
-        M.screenTopH,
+        top,
       );
-      const h = Math.max(M.screenMinH, M.screenTopH + rows.length * M.rowH + 2 * M.pad + 24);
+      const h = Math.max(M.screenMinH, top + rows.length * M.rowH + 2 * M.pad + 24);
       return { w: M.screenW, h, rows };
     }
     case 'rule': {

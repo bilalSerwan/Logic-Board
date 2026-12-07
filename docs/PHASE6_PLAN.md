@@ -20,11 +20,9 @@ Status: **in progress** (Dec 7, 2026). You picked FR-23, FR-10, FR-20 and FR-21.
 - The earlier state comes from the change set files (`before` of each op), so it is exact, including card properties. Links left pointing at a removed card are dropped. Reject all marks the change sets reviewed, as Accept all does.
 - Agents do not get a reject tool; it is the person's decision.
 
-### 6.4 `feat: board history` (FR-21)
+### 6.4 Board history → moved to Phase 7
 
-- **History** button: a slider over the git commits that touched the board, oldest to newest, plus "now". Moving it shows the board as it was at that commit, read-only, with NEW / CHANGED / REMOVED badges against the commit before, so you see how the feature grew.
-- Server: `GET /api/boards/:id/history` (commits) and `GET /api/boards/:id/history/:sha` (board and layout at that commit), using `git log` / `git show` in the repo. No git, or no commits yet: the button explains that history comes from commits.
-- Kept behind the server API on purpose: a future backend that stores boards centrally can answer the same two calls from its own storage.
+You chose to store boards in a database on the server (Phase 7). History then comes from the versions the server saves on every change, not from git, so FR-21 is built there: [`PHASE7_PLAN.md`](PHASE7_PLAN.md), step 7.6.
 
 ### 6.5 Docs, e2e, self board, ZIP
 
@@ -32,4 +30,3 @@ Status: **in progress** (Dec 7, 2026). You picked FR-23, FR-10, FR-20 and FR-21.
 
 1. Reject is all-or-nothing per card (not per row); the inspector shows what will come back.
 2. If a person edited a card after the AI changed it, rejecting that card also drops the person's later edit to it. The inspector says so.
-3. History shows board.json and layout.json as committed; uncommitted changes appear only under "now".

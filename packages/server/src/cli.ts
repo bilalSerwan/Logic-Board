@@ -174,6 +174,8 @@ async function start(args: CliArgs): Promise<void> {
   await openBrowser(server.shareUrl ?? server.url);
 
   const stop = async () => {
+    // Never hang on shutdown: give open connections a few seconds, then exit anyway.
+    setTimeout(() => process.exit(0), 3000).unref();
     await server.close();
     process.exit(0);
   };

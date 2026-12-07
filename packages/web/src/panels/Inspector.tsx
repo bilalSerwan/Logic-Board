@@ -26,6 +26,8 @@ import {
 import { acceptChanges, applyOps, select, setPosition, showToast, useApp } from '../state/store';
 import { acceptIdsFor, cardTouched, rowChanges } from '../inspector/review';
 import { codeView } from '../inspector/code';
+import { api } from '../state/api';
+import { attachScreenshot, imageFrom, removeScreenshot } from '../state/screenshots';
 
 const TYPE_LABEL: Record<Card['type'], string> = {
   contract: 'API contract',
@@ -234,6 +236,7 @@ function CardPanel({ board, layout, card }: { board: Board; layout: Layout; card
             </a>
           )}
         </Section>
+        {card.type === 'screen' && <ScreenshotSection card={card} />}
         {rowKey(card) && <RowsEditor card={card} />}
         {card.type === 'rule' && <AffectsEditor board={board} card={card} />}
         <LinksSection board={board} id={card.id} />
@@ -251,6 +254,62 @@ function CardPanel({ board, layout, card }: { board: Board; layout: Layout; card
         </div>
       </div>
     </>
+  );
+}
+
+/** Screen cards: the screenshot shown in the phone frame (FR-10). Upload, paste, drop or remove. */
+function ScreenshotSection({ card }: { card: Extract<Card, { type: 'screen' }> }) {
+  const boardId = useApp((s) => s.currentId);
+  const input = useRef<HTMLInputElement>(null);
+  const [over, setOver] = useState(false);
+  const pick = () => input.current?.click();
+  return (
+    <Section
+      title="Screenshot"
+      action={
+        card.screenshot && (
+          <button className="btn small" onClick={() => void removeScreenshot(card.id)}>
+            Remove
+          </button>
+        )
+      }
+    >
+      <div
+        className={`insp-shot${over ? ' over' : ''}`}
+        onDragOver={(e) => {
+          e.preventDefault();
+          setOver(true);
+        }}
+        onDragLeave={() => setOver(false)}
+        onDrop={(e) => {
+          e.preventDefault();
+          setOver(false);
+          const image = imageFrom(e.dataTransfer);
+          if (image) void attachScreenshot(card.id, image);
+        }}
+      >
+        {card.screenshot && boardId ? (
+          <img src={api.assetUrl(boardId, card.screenshot)} alt={`Screenshot of ${card.name}`} />
+        ) : (
+          <p className="insp-hint">Drop an image here, or select the card and paste one (⌘V).</p>
+        )}
+        <button className="btn small" onClick={pick}>
+          {card.screenshot ? 'Replace…' : 'Add screenshot…'}
+        </button>
+        <input
+          ref={input}
+          type="file"
+          accept="image/png,image/jpeg,image/gif,image/webp"
+          hidden
+          aria-label="Screenshot file"
+          onChange={(e) => {
+            const file = e.currentTarget.files?.[0];
+            e.currentTarget.value = '';
+            if (file) void attachScreenshot(card.id, file);
+          }}
+        />
+      </div>
+    </Section>
   );
 }
 

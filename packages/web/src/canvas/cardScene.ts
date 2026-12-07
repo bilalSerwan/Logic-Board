@@ -3,7 +3,7 @@ import type { ExcalidrawElement } from '@excalidraw/excalidraw/element/types';
 import type { Board, CodeStatus, Layout } from '@logicboard/core/browser';
 import { cardTokens } from '../theme/tokens';
 import { renderBoard } from './render/scene';
-import { isLb, type LbTag } from './render/types';
+import { isLb, type LbTag, type Screenshot } from './render/types';
 
 export { isLb };
 
@@ -19,13 +19,19 @@ export function buildCardElements(
   board: Board,
   layout: Layout,
   theme: 'light' | 'dark',
-  opts: { badges?: boolean; review?: boolean; code?: CodeStatus | undefined } = {},
+  opts: {
+    badges?: boolean;
+    review?: boolean;
+    code?: CodeStatus | undefined;
+    screenshots?: Record<string, Screenshot> | undefined;
+  } = {},
 ): ExcalidrawElement[] {
   const skeletons = renderBoard(board, layout, {
     tokens: cardTokens(theme),
     badges: opts.badges ?? true,
     review: opts.review ?? false,
     code: opts.code,
+    screenshots: opts.screenshots,
   });
   const elements = convertToExcalidrawElements(skeletons as never, {
     regenerateIds: false,

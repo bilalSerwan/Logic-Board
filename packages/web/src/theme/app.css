@@ -1029,3 +1029,29 @@ a.chip:hover {
   font-size: 11px;
   opacity: 0.5;
 }
+
+/* Screen card screenshot in the inspector (FR-10). */
+.insp-shot {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 8px;
+  border: 1px dashed var(--lb-border);
+  border-radius: var(--lb-radius);
+}
+.insp-shot.over {
+  border-color: var(--lb-focus);
+  background: var(--lb-border);
+}
+.insp-shot img {
+  max-width: 100%;
+  max-height: 220px;
+  border-radius: 6px;
+  border: 1px solid var(--lb-border);
+}
+.insp-shot .insp-hint {
+  margin: 0;
+  font-size: 12px;
+  opacity: 0.7;
+}
