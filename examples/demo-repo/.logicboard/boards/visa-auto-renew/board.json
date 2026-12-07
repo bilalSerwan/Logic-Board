@@ -7,9 +7,190 @@
     "jira": "FL-1234",
     "branch": "feature/visa-auto-renew"
   },
-  "cards": [],
-  "links": [],
-  "notes": [],
-  "seq": {},
+  "cards": [
+    {
+      "id": "c1",
+      "status": "changed",
+      "type": "contract",
+      "method": "GET",
+      "endpoint": "/home",
+      "fields": [
+        {
+          "name": "homeTitle",
+          "type": "string",
+          "nullable": false
+        },
+        {
+          "name": "cards",
+          "type": "Card[]",
+          "nullable": false
+        },
+        {
+          "name": "homeSubtitle",
+          "type": "string",
+          "nullable": true,
+          "status": "new"
+        }
+      ],
+      "description": "Home screen payload."
+    },
+    {
+      "id": "c2",
+      "type": "contract",
+      "method": "PUT",
+      "endpoint": "/cards/:id/auto-renew",
+      "fields": [
+        {
+          "name": "enabled",
+          "type": "boolean",
+          "nullable": false
+        }
+      ],
+      "description": "Turns auto renew on or off for one card."
+    },
+    {
+      "id": "st1",
+      "type": "state",
+      "name": "cardStore",
+      "keys": [
+        {
+          "name": "autoRenew",
+          "type": "boolean"
+        },
+        {
+          "name": "expiresAt",
+          "type": "Date"
+        }
+      ]
+    },
+    {
+      "id": "s1",
+      "status": "changed",
+      "type": "screen",
+      "name": "Home",
+      "elements": [
+        {
+          "name": "titleLabel",
+          "description": "Greeting from the backend"
+        },
+        {
+          "name": "renewToggle",
+          "description": "Auto renew switch"
+        },
+        {
+          "name": "subtitleLabel",
+          "description": "e.g. \"Renews on 12 Jan\"",
+          "status": "new"
+        }
+      ]
+    },
+    {
+      "id": "f1",
+      "type": "function",
+      "name": "useHomeHeader",
+      "file": "src/features/home/useHomeHeader.ts",
+      "symbol": "useHomeHeader",
+      "description": "Builds the header texts from GET /home and cardStore."
+    },
+    {
+      "id": "f2",
+      "type": "function",
+      "name": "toggleAutoRenew",
+      "file": "src/features/cards/autoRenew.ts",
+      "symbol": "toggleAutoRenew",
+      "description": "Optimistic toggle; rolls back when the PUT fails."
+    },
+    {
+      "id": "r1",
+      "status": "new",
+      "type": "rule",
+      "text": "Show subtitle only when auto-renew is ON",
+      "condition": "card.autoRenew === true",
+      "affects": [
+        "s1.subtitleLabel"
+      ]
+    },
+    {
+      "id": "d1",
+      "status": "new",
+      "type": "decision",
+      "text": "Backend sends the subtitle text",
+      "reason": "Copy changes per market; the app only decides whether to show it.",
+      "date": "2026-12-06",
+      "by": "ai"
+    }
+  ],
+  "links": [
+    {
+      "id": "l1",
+      "from": "c1.homeTitle",
+      "to": "s1.titleLabel",
+      "type": "displays"
+    },
+    {
+      "id": "l2",
+      "from": "f1",
+      "to": "c1",
+      "type": "uses"
+    },
+    {
+      "id": "l3",
+      "from": "f1",
+      "to": "st1",
+      "type": "uses"
+    },
+    {
+      "id": "l4",
+      "from": "s1.renewToggle",
+      "to": "f2",
+      "type": "calls"
+    },
+    {
+      "id": "l5",
+      "from": "f2",
+      "to": "c2",
+      "type": "uses"
+    },
+    {
+      "id": "l6",
+      "from": "f2",
+      "to": "st1",
+      "type": "uses"
+    },
+    {
+      "id": "l7",
+      "from": "r1",
+      "to": "s1.subtitleLabel",
+      "type": "decides",
+      "status": "new"
+    },
+    {
+      "id": "l8",
+      "from": "c1.homeSubtitle",
+      "to": "s1.subtitleLabel",
+      "type": "displays",
+      "status": "new"
+    }
+  ],
+  "notes": [
+    {
+      "id": "n1",
+      "text": "What if the card is already expired?",
+      "on": "r1",
+      "assignee": "human",
+      "resolved": false,
+      "status": "new"
+    }
+  ],
+  "seq": {
+    "c": 2,
+    "st": 1,
+    "s": 1,
+    "f": 2,
+    "l": 8,
+    "r": 1,
+    "d": 1,
+    "n": 1
+  },
   "updatedAt": "2026-12-06T12:00:00.000Z"
 }

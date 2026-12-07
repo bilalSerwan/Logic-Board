@@ -1,0 +1,175 @@
+{
+  "id": "2026-12-06T12-00-00-add-home-subtitle-for-auto-renew",
+  "boardId": "visa-auto-renew",
+  "title": "Add home subtitle for auto renew",
+  "author": "ai",
+  "client": "claude-code",
+  "startedAt": "2026-12-06T12:00:00.000Z",
+  "ops": [
+    {
+      "op": "update",
+      "target": "card",
+      "id": "c1",
+      "before": {
+        "id": "c1",
+        "type": "contract",
+        "method": "GET",
+        "endpoint": "/home",
+        "fields": [
+          {
+            "name": "homeTitle",
+            "type": "string",
+            "nullable": false
+          },
+          {
+            "name": "cards",
+            "type": "Card[]",
+            "nullable": false
+          }
+        ],
+        "description": "Home screen payload."
+      },
+      "after": {
+        "id": "c1",
+        "status": "changed",
+        "type": "contract",
+        "method": "GET",
+        "endpoint": "/home",
+        "fields": [
+          {
+            "name": "homeTitle",
+            "type": "string",
+            "nullable": false
+          },
+          {
+            "name": "cards",
+            "type": "Card[]",
+            "nullable": false
+          },
+          {
+            "name": "homeSubtitle",
+            "type": "string",
+            "nullable": true,
+            "status": "new"
+          }
+        ],
+        "description": "Home screen payload."
+      },
+      "at": "2026-12-06T12:00:00.000Z"
+    },
+    {
+      "op": "update",
+      "target": "card",
+      "id": "s1",
+      "before": {
+        "id": "s1",
+        "type": "screen",
+        "name": "Home",
+        "elements": [
+          {
+            "name": "titleLabel",
+            "description": "Greeting from the backend"
+          },
+          {
+            "name": "renewToggle",
+            "description": "Auto renew switch"
+          }
+        ]
+      },
+      "after": {
+        "id": "s1",
+        "status": "changed",
+        "type": "screen",
+        "name": "Home",
+        "elements": [
+          {
+            "name": "titleLabel",
+            "description": "Greeting from the backend"
+          },
+          {
+            "name": "renewToggle",
+            "description": "Auto renew switch"
+          },
+          {
+            "name": "subtitleLabel",
+            "description": "e.g. \"Renews on 12 Jan\"",
+            "status": "new"
+          }
+        ]
+      },
+      "at": "2026-12-06T12:00:00.000Z"
+    },
+    {
+      "op": "add",
+      "target": "card",
+      "id": "r1",
+      "after": {
+        "id": "r1",
+        "status": "new",
+        "type": "rule",
+        "text": "Show subtitle only when auto-renew is ON",
+        "condition": "card.autoRenew === true",
+        "affects": [
+          "s1.subtitleLabel"
+        ]
+      },
+      "at": "2026-12-06T12:00:00.000Z"
+    },
+    {
+      "op": "add",
+      "target": "card",
+      "id": "d1",
+      "after": {
+        "id": "d1",
+        "status": "new",
+        "type": "decision",
+        "text": "Backend sends the subtitle text",
+        "reason": "Copy changes per market; the app only decides whether to show it.",
+        "date": "2026-12-06",
+        "by": "ai"
+      },
+      "at": "2026-12-06T12:00:00.000Z"
+    },
+    {
+      "op": "add",
+      "target": "link",
+      "id": "l7",
+      "after": {
+        "id": "l7",
+        "from": "r1",
+        "to": "s1.subtitleLabel",
+        "type": "decides",
+        "status": "new"
+      },
+      "at": "2026-12-06T12:00:00.000Z"
+    },
+    {
+      "op": "add",
+      "target": "link",
+      "id": "l8",
+      "after": {
+        "id": "l8",
+        "from": "c1.homeSubtitle",
+        "to": "s1.subtitleLabel",
+        "type": "displays",
+        "status": "new"
+      },
+      "at": "2026-12-06T12:00:00.000Z"
+    },
+    {
+      "op": "add",
+      "target": "note",
+      "id": "n1",
+      "after": {
+        "id": "n1",
+        "text": "What if the card is already expired?",
+        "on": "r1",
+        "assignee": "human",
+        "resolved": false,
+        "status": "new"
+      },
+      "at": "2026-12-06T12:00:00.000Z"
+    }
+  ],
+  "endedAt": "2026-12-06T12:00:00.000Z"
+}

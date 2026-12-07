@@ -1,12 +1,132 @@
 {
   "schemaVersion": 1,
-  "positions": {},
+  "positions": {
+    "c1": {
+      "x": 0,
+      "y": 0,
+      "w": 260,
+      "h": 218,
+      "pinned": false
+    },
+    "c3": {
+      "x": 0,
+      "y": 258,
+      "w": 260,
+      "h": 180,
+      "pinned": false
+    },
+    "st2": {
+      "x": 0,
+      "y": 481,
+      "w": 260,
+      "h": 154,
+      "pinned": false
+    },
+    "c2": {
+      "x": 0,
+      "y": 843,
+      "w": 260,
+      "h": 180,
+      "pinned": false
+    },
+    "st1": {
+      "x": 0,
+      "y": 1063,
+      "w": 260,
+      "h": 154,
+      "pinned": false
+    },
+    "f5": {
+      "x": 380,
+      "y": 351,
+      "w": 260,
+      "h": 116,
+      "pinned": false
+    },
+    "r2": {
+      "x": 380,
+      "y": 507,
+      "w": 260,
+      "h": 114,
+      "pinned": false
+    },
+    "f6": {
+      "x": 380,
+      "y": 661,
+      "w": 260,
+      "h": 98,
+      "pinned": false
+    },
+    "f3": {
+      "x": 380,
+      "y": 843,
+      "w": 260,
+      "h": 98,
+      "pinned": false
+    },
+    "f2": {
+      "x": 380,
+      "y": 981,
+      "w": 260,
+      "h": 116,
+      "pinned": false
+    },
+    "f4": {
+      "x": 380,
+      "y": 1137,
+      "w": 260,
+      "h": 98,
+      "pinned": false
+    },
+    "f1": {
+      "x": 380,
+      "y": 1275,
+      "w": 260,
+      "h": 116,
+      "pinned": false
+    },
+    "r1": {
+      "x": 380,
+      "y": 1431,
+      "w": 260,
+      "h": 154,
+      "pinned": false
+    },
+    "d1": {
+      "x": 380,
+      "y": 1625,
+      "w": 260,
+      "h": 192,
+      "pinned": false
+    },
+    "d2": {
+      "x": 380,
+      "y": 1857,
+      "w": 260,
+      "h": 152,
+      "pinned": false
+    },
+    "s1": {
+      "x": 760,
+      "y": 112,
+      "w": 200,
+      "h": 434,
+      "pinned": false
+    },
+    "n1": {
+      "x": 1080,
+      "y": 0,
+      "w": 200,
+      "h": 148,
+      "pinned": false
+    }
+  },
   "free": [
     {
       "id": "self-1",
       "type": "text",
       "x": 0,
-      "y": 0,
+      "y": -330,
       "width": 493,
       "height": 35,
       "angle": 0,
@@ -43,8 +163,8 @@
       "id": "self-2",
       "type": "text",
       "x": 0,
-      "y": 44,
-      "width": 449,
+      "y": -286,
+      "width": 854,
       "height": 20,
       "angle": 0,
       "strokeColor": "#6b6b66",
@@ -65,8 +185,8 @@
       "updated": 1765047600000,
       "link": null,
       "locked": false,
-      "text": "Updated after each step. Phase 1 = boards + canvas.",
-      "originalText": "Updated after each step. Phase 1 = boards + canvas.",
+      "text": "The cards below describe LogicBoard itself, written through the same operations as the MCP tools.",
+      "originalText": "The cards below describe LogicBoard itself, written through the same operations as the MCP tools.",
       "fontSize": 16,
       "fontFamily": 5,
       "lineHeight": 1.25,
@@ -80,12 +200,12 @@
       "id": "self-3",
       "type": "rectangle",
       "x": 0,
-      "y": 110,
-      "width": 250,
+      "y": -250,
+      "width": 760,
       "height": 120,
       "angle": 0,
-      "strokeColor": "#14b8a6",
-      "backgroundColor": "#ddf6f2",
+      "strokeColor": "#a89a2e",
+      "backgroundColor": "#fff7ae",
       "fillStyle": "solid",
       "strokeWidth": 2,
       "strokeStyle": "solid",
@@ -104,10 +224,6 @@
         {
           "type": "text",
           "id": "self-4"
-        },
-        {
-          "type": "arrow",
-          "id": "self-9"
         }
       ],
       "updated": 1765047600000,
@@ -118,12 +234,12 @@
     {
       "id": "self-4",
       "type": "text",
-      "x": 41,
-      "y": 140,
-      "width": 167,
-      "height": 60,
+      "x": 48,
+      "y": -224,
+      "width": 663,
+      "height": 68,
       "angle": 0,
-      "strokeColor": "#14b8a6",
+      "strokeColor": "#a89a2e",
       "backgroundColor": "transparent",
       "fillStyle": "solid",
       "strokeWidth": 2,
@@ -141,352 +257,16 @@
       "updated": 1765047600000,
       "link": null,
       "locked": false,
-      "text": "@logicboard/core\nZod schemas\nboard store + files",
-      "originalText": "@logicboard/core\nZod schemas\nboard store + files",
-      "fontSize": 16,
-      "fontFamily": 5,
-      "lineHeight": 1.25,
-      "autoResize": true,
-      "textAlign": "center",
-      "verticalAlign": "middle",
-      "containerId": "self-3",
-      "index": "a3"
-    },
-    {
-      "id": "self-5",
-      "type": "rectangle",
-      "x": 330,
-      "y": 110,
-      "width": 250,
-      "height": 120,
-      "angle": 0,
-      "strokeColor": "#7c3aed",
-      "backgroundColor": "#f0eaff",
-      "fillStyle": "solid",
-      "strokeWidth": 2,
-      "strokeStyle": "solid",
-      "roughness": 1,
-      "opacity": 100,
-      "groupIds": [],
-      "frameId": null,
-      "roundness": {
-        "type": 3
-      },
-      "seed": 1655201025,
-      "version": 1,
-      "versionNonce": 694948668,
-      "isDeleted": false,
-      "boundElements": [
-        {
-          "type": "text",
-          "id": "self-6"
-        },
-        {
-          "type": "arrow",
-          "id": "self-9"
-        },
-        {
-          "type": "arrow",
-          "id": "self-10"
-        }
-      ],
-      "updated": 1765047600000,
-      "link": null,
-      "locked": false,
-      "index": "a4"
-    },
-    {
-      "id": "self-6",
-      "type": "text",
-      "x": 371,
-      "y": 140,
-      "width": 167,
-      "height": 60,
-      "angle": 0,
-      "strokeColor": "#7c3aed",
-      "backgroundColor": "transparent",
-      "fillStyle": "solid",
-      "strokeWidth": 2,
-      "strokeStyle": "solid",
-      "roughness": 1,
-      "opacity": 100,
-      "groupIds": [],
-      "frameId": null,
-      "roundness": null,
-      "seed": 1604868168,
-      "version": 1,
-      "versionNonce": 744873129,
-      "isDeleted": false,
-      "boundElements": null,
-      "updated": 1765047600000,
-      "link": null,
-      "locked": false,
-      "text": "logicboard (server)\nREST + WebSocket\nfile watcher + CLI",
-      "originalText": "logicboard (server)\nREST + WebSocket\nfile watcher + CLI",
-      "fontSize": 16,
-      "fontFamily": 5,
-      "lineHeight": 1.25,
-      "autoResize": true,
-      "textAlign": "center",
-      "verticalAlign": "middle",
-      "containerId": "self-5",
-      "index": "a5"
-    },
-    {
-      "id": "self-7",
-      "type": "rectangle",
-      "x": 660,
-      "y": 110,
-      "width": 250,
-      "height": 120,
-      "angle": 0,
-      "strokeColor": "#2563eb",
-      "backgroundColor": "#e3eeff",
-      "fillStyle": "solid",
-      "strokeWidth": 2,
-      "strokeStyle": "solid",
-      "roughness": 1,
-      "opacity": 100,
-      "groupIds": [],
-      "frameId": null,
-      "roundness": {
-        "type": 3
-      },
-      "seed": 1621645787,
-      "version": 1,
-      "versionNonce": 1922456866,
-      "isDeleted": false,
-      "boundElements": [
-        {
-          "type": "text",
-          "id": "self-8"
-        },
-        {
-          "type": "arrow",
-          "id": "self-10"
-        }
-      ],
-      "updated": 1765047600000,
-      "link": null,
-      "locked": false,
-      "index": "a6"
-    },
-    {
-      "id": "self-8",
-      "type": "text",
-      "x": 710,
-      "y": 140,
-      "width": 150,
-      "height": 60,
-      "angle": 0,
-      "strokeColor": "#2563eb",
-      "backgroundColor": "transparent",
-      "fillStyle": "solid",
-      "strokeWidth": 2,
-      "strokeStyle": "solid",
-      "roughness": 1,
-      "opacity": 100,
-      "groupIds": [],
-      "frameId": null,
-      "roundness": null,
-      "seed": 1571312930,
-      "version": 1,
-      "versionNonce": 109209383,
-      "isDeleted": false,
-      "boundElements": null,
-      "updated": 1765047600000,
-      "link": null,
-      "locked": false,
-      "text": "@logicboard/web\nsidebar + top bar\nExcalidraw canvas",
-      "originalText": "@logicboard/web\nsidebar + top bar\nExcalidraw canvas",
-      "fontSize": 16,
-      "fontFamily": 5,
-      "lineHeight": 1.25,
-      "autoResize": true,
-      "textAlign": "center",
-      "verticalAlign": "middle",
-      "containerId": "self-7",
-      "index": "a7"
-    },
-    {
-      "id": "self-9",
-      "type": "arrow",
-      "x": 256,
-      "y": 170,
-      "width": 68,
-      "height": 0,
-      "angle": 0,
-      "strokeColor": "#14b8a6",
-      "backgroundColor": "transparent",
-      "fillStyle": "solid",
-      "strokeWidth": 2,
-      "strokeStyle": "solid",
-      "roughness": 1,
-      "opacity": 100,
-      "groupIds": [],
-      "frameId": null,
-      "roundness": {
-        "type": 2
-      },
-      "seed": 1588090549,
-      "version": 1,
-      "versionNonce": 1017574704,
-      "isDeleted": false,
-      "boundElements": null,
-      "updated": 1765047600000,
-      "link": null,
-      "locked": false,
-      "points": [
-        [
-          0,
-          0
-        ],
-        [
-          68,
-          0
-        ]
-      ],
-      "lastCommittedPoint": null,
-      "startBinding": {
-        "elementId": "self-3",
-        "focus": 0,
-        "gap": 6
-      },
-      "endBinding": {
-        "elementId": "self-5",
-        "focus": 0,
-        "gap": 6
-      },
-      "startArrowhead": null,
-      "endArrowhead": "arrow",
-      "elbowed": false,
-      "index": "a8"
-    },
-    {
-      "id": "self-10",
-      "type": "arrow",
-      "x": 586,
-      "y": 170,
-      "width": 68,
-      "height": 0,
-      "angle": 0,
-      "strokeColor": "#7c3aed",
-      "backgroundColor": "transparent",
-      "fillStyle": "solid",
-      "strokeWidth": 2,
-      "strokeStyle": "solid",
-      "roughness": 1,
-      "opacity": 100,
-      "groupIds": [],
-      "frameId": null,
-      "roundness": {
-        "type": 2
-      },
-      "seed": 404004295,
-      "version": 1,
-      "versionNonce": 1393323790,
-      "isDeleted": false,
-      "boundElements": null,
-      "updated": 1765047600000,
-      "link": null,
-      "locked": false,
-      "points": [
-        [
-          0,
-          0
-        ],
-        [
-          68,
-          0
-        ]
-      ],
-      "lastCommittedPoint": null,
-      "startBinding": {
-        "elementId": "self-5",
-        "focus": 0,
-        "gap": 6
-      },
-      "endBinding": {
-        "elementId": "self-7",
-        "focus": 0,
-        "gap": 6
-      },
-      "startArrowhead": null,
-      "endArrowhead": "arrow",
-      "elbowed": false,
-      "index": "a9"
-    },
-    {
-      "id": "self-11",
-      "type": "rectangle",
-      "x": 0,
-      "y": 280,
-      "width": 910,
-      "height": 150,
-      "angle": 0,
-      "strokeColor": "#a89a2e",
-      "backgroundColor": "#fff7ae",
-      "fillStyle": "solid",
-      "strokeWidth": 2,
-      "strokeStyle": "solid",
-      "roughness": 1,
-      "opacity": 100,
-      "groupIds": [],
-      "frameId": null,
-      "roundness": {
-        "type": 3
-      },
-      "seed": 387226676,
-      "version": 1,
-      "versionNonce": 1275754565,
-      "isDeleted": false,
-      "boundElements": [
-        {
-          "type": "text",
-          "id": "self-12"
-        }
-      ],
-      "updated": 1765047600000,
-      "link": null,
-      "locked": false,
-      "index": "aA"
-    },
-    {
-      "id": "self-12",
-      "type": "text",
-      "x": 123,
-      "y": 321,
-      "width": 663,
-      "height": 68,
-      "angle": 0,
-      "strokeColor": "#a89a2e",
-      "backgroundColor": "transparent",
-      "fillStyle": "solid",
-      "strokeWidth": 2,
-      "strokeStyle": "solid",
-      "roughness": 1,
-      "opacity": 100,
-      "groupIds": [],
-      "frameId": null,
-      "roundness": null,
-      "seed": 437559533,
-      "version": 1,
-      "versionNonce": 1457038472,
-      "isDeleted": false,
-      "boundElements": null,
-      "updated": 1765047600000,
-      "link": null,
-      "locked": false,
-      "text": "Phase 1 ✓ boards, free drawing → layout.json, live reload from disk\nPhase 2 ☐ typed cards, links, lanes, MCP tools\nPhase 3 ☐ change sets, review mode, export",
-      "originalText": "Phase 1 ✓ boards, free drawing → layout.json, live reload from disk\nPhase 2 ☐ typed cards, links, lanes, MCP tools\nPhase 3 ☐ change sets, review mode, export",
+      "text": "Phase 1 ✓ boards, free drawing → layout.json, live reload from disk\nPhase 2 ✓ typed cards, links, lanes, inspector, 19 MCP tools\nPhase 3 ☐ change sets in review mode, field diff, export",
+      "originalText": "Phase 1 ✓ boards, free drawing → layout.json, live reload from disk\nPhase 2 ✓ typed cards, links, lanes, inspector, 19 MCP tools\nPhase 3 ☐ change sets in review mode, field diff, export",
       "fontSize": 18,
       "fontFamily": 5,
       "lineHeight": 1.25,
       "autoResize": true,
       "textAlign": "left",
       "verticalAlign": "middle",
-      "containerId": "self-11",
-      "index": "aB"
+      "containerId": "self-3",
+      "index": "a3"
     }
   ],
   "files": {}

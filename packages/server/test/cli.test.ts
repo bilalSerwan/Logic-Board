@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { BoardStore, Layout } from '@logicboard/core';
 import { afterEach, beforeEach, describe, expect, test } from 'vitest';
 import { findRoot, init, parseArgs } from '../src/cli.js';
-import { gettingStartedSketch, selfBoardSketch, visaDemoSketch } from '../src/sketch.js';
+import { gettingStartedSketch, selfBoardSketch } from '../src/sketch.js';
 import { tempRoot } from './helpers.js';
 
 let root: string;
@@ -77,7 +77,6 @@ describe('init', () => {
 describe('seeded sketches', () => {
   test.each([
     ['getting started', gettingStartedSketch],
-    ['visa demo', visaDemoSketch],
     ['self board', selfBoardSketch],
   ])('%s: valid layout, unique ids, consistent bindings, deterministic', (_name, make) => {
     const elements = make();

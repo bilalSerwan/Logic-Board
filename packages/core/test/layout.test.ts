@@ -128,7 +128,7 @@ describe('auto-layout', () => {
     expect(all.s1).toMatchObject({ x: 760, pinned: false });
   });
 
-  test('ELK orders cards so arrows do not cross', async () => {
+  test('cards are ordered so arrows do not cross', async () => {
     const b = emptyBoard();
     run(b, [
       { op: 'upsertContract', method: 'GET', endpoint: '/a', fields: ['x: string'] },
@@ -141,6 +141,37 @@ describe('auto-layout', () => {
     ]);
     const pos = await autoLayout(b, emptyLayout());
     expect(Math.sign(pos.c1!.y - pos.c2!.y)).toBe(Math.sign(pos.s2!.y - pos.s1!.y));
+  });
+
+  test('an arrow from a contract straight to a screen does not cross the logic lane', async () => {
+    const b = emptyBoard();
+    run(b, [
+      { op: 'upsertContract', method: 'GET', endpoint: '/home', fields: ['title: string', 'sub: string'] },
+      { op: 'upsertScreen', name: 'Home', elements: ['titleLabel', 'subLabel'] },
+      { op: 'upsertFunction', name: 'useHome', file: 'src/useHome.ts' },
+      { op: 'upsertRule', text: 'Show sub when ON', affects: ['Home.subLabel'] },
+      { op: 'link', from: 'c1.title', to: 's1.titleLabel', type: 'displays' },
+      { op: 'link', from: 'c1.sub', to: 's1.subLabel', type: 'displays' },
+      { op: 'link', from: 'useHome', to: 'GET /home', type: 'uses' },
+    ]);
+    const pos = await autoLayout(b, emptyLayout());
+    const rowY = (id: string, row: string) => {
+      const card = b.cards.find((c) => c.id === id)!;
+      return pos[id]!.y + cardGeometry(card).rows.find((r) => r.name === row)!.y + 14;
+    };
+    // Rows that display each other line up, so the arrows are straight.
+    expect(rowY('c1', 'title')).toBe(rowY('s1', 'titleLabel'));
+    // The logic cards sit below both arrows.
+    const lowest = Math.max(rowY('c1', 'sub'), rowY('s1', 'subLabel'));
+    for (const id of ['f1', 'r1']) expect(pos[id]!.y, id).toBeGreaterThan(lowest);
+  });
+
+  test('cards without links go to the bottom of their lane', async () => {
+    const b = fullBoard();
+    const pos = await autoLayout(b, emptyLayout());
+    const decision = b.cards.find((c) => c.type === 'decision')!.id;
+    const logic = b.cards.filter((c) => laneOf(c) === 1 && c.id !== decision);
+    for (const c of logic) expect(pos[decision]!.y).toBeGreaterThan(pos[c.id]!.y);
   });
 
   test('an empty board has no positions', async () => {

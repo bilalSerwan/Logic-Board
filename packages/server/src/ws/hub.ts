@@ -21,7 +21,12 @@ const ClientMessageSchema = z.discriminatedUnion('type', [
     files: z.record(z.string(), z.object({ mimeType: z.string(), path: z.string() })).optional(),
   }),
   // Ops are validated by the store (BoardOp), which gives better messages.
-  z.object({ type: z.literal('board:apply'), boardId: z.string(), requestId: z.string().max(64), ops: z.array(z.unknown()).min(1).max(100) }),
+  z.object({
+    type: z.literal('board:apply'),
+    boardId: z.string(),
+    requestId: z.string().max(64),
+    ops: z.array(z.unknown()).min(1).max(100),
+  }),
   z.object({
     type: z.literal('layout:set-position'),
     boardId: z.string(),
@@ -153,7 +158,13 @@ export class Hub {
     } catch (err) {
       const code = err instanceof LogicBoardError ? err.code : 'IO';
       const requestId = msg.type === 'board:apply' ? { requestId: msg.requestId } : {};
-      this.send(client, { type: 'error', boardId: msg.boardId, ...requestId, code, message: errorMessage(err) });
+      this.send(client, {
+        type: 'error',
+        boardId: msg.boardId,
+        ...requestId,
+        code,
+        message: errorMessage(err),
+      });
       // A conflicting client needs the current state to recover.
       if (code === 'CONFLICT' && this.store.has(msg.boardId)) {
         const { board, layout, rev } = this.store.get(msg.boardId);

@@ -188,7 +188,12 @@ describe('typed edits over websocket', () => {
       await c.waitFor('board:snapshot');
     }
     const from = a.messages.length;
-    a.send({ type: 'board:apply', boardId: 'live', requestId: 'r1', ops: [{ op: 'upsertScreen', name: 'Home', elements: ['titleLabel'] }] });
+    a.send({
+      type: 'board:apply',
+      boardId: 'live',
+      requestId: 'r1',
+      ops: [{ op: 'upsertScreen', name: 'Home', elements: ['titleLabel'] }],
+    });
     const ack = await a.waitFor('board:applied', (m) => m.requestId === 'r1', { from });
     expect(ack.results).toEqual([expect.objectContaining({ cardId: 's1', created: true })]);
     const snap = await b.waitFor('board:snapshot', (m) => m.board.cards.length === 1);
@@ -199,7 +204,12 @@ describe('typed edits over websocket', () => {
 
   test('an invalid edit returns an error with the request id and changes nothing', async () => {
     const a = await connect();
-    a.send({ type: 'board:apply', boardId: 'live', requestId: 'bad', ops: [{ op: 'link', from: 'x', to: 'y', type: 'calls' }] });
+    a.send({
+      type: 'board:apply',
+      boardId: 'live',
+      requestId: 'bad',
+      ops: [{ op: 'link', from: 'x', to: 'y', type: 'calls' }],
+    });
     const err = await a.waitFor('error', (m) => m.requestId === 'bad');
     expect(err).toMatchObject({ code: 'NOT_FOUND', boardId: 'live' });
     expect(server.store.get('live').board.links).toEqual([]);

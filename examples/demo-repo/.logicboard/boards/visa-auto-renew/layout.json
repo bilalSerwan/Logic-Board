@@ -1,456 +1,70 @@
 {
   "schemaVersion": 1,
-  "positions": {},
-  "free": [
-    {
-      "id": "visa-1",
-      "type": "text",
+  "positions": {
+    "c1": {
       "x": 0,
       "y": 0,
-      "width": 715,
-      "height": 25,
-      "angle": 0,
-      "strokeColor": "#6b6b66",
-      "backgroundColor": "transparent",
-      "fillStyle": "solid",
-      "strokeWidth": 2,
-      "strokeStyle": "solid",
-      "roughness": 1,
-      "opacity": 100,
-      "groupIds": [],
-      "frameId": null,
-      "roundness": null,
-      "seed": 1140515194,
-      "version": 1,
-      "versionNonce": 236870079,
-      "isDeleted": false,
-      "boundElements": null,
-      "updated": 1765047600000,
-      "link": null,
-      "locked": false,
-      "text": "Visa Card Auto Renew: hand sketch (typed cards arrive in Phase 2)",
-      "originalText": "Visa Card Auto Renew: hand sketch (typed cards arrive in Phase 2)",
-      "fontSize": 20,
-      "fontFamily": 5,
-      "lineHeight": 1.25,
-      "autoResize": true,
-      "textAlign": "left",
-      "verticalAlign": "top",
-      "containerId": null,
-      "index": "a0"
+      "w": 260,
+      "h": 162,
+      "pinned": false
     },
-    {
-      "id": "visa-2",
-      "type": "rectangle",
+    "st1": {
       "x": 0,
-      "y": 60,
-      "width": 260,
-      "height": 130,
-      "angle": 0,
-      "strokeColor": "#b88a00",
-      "backgroundColor": "#fff4c2",
-      "fillStyle": "solid",
-      "strokeWidth": 2,
-      "strokeStyle": "solid",
-      "roughness": 1,
-      "opacity": 100,
-      "groupIds": [],
-      "frameId": null,
-      "roundness": {
-        "type": 3
-      },
-      "seed": 1123737575,
-      "version": 1,
-      "versionNonce": 375413294,
-      "isDeleted": false,
-      "boundElements": [
-        {
-          "type": "text",
-          "id": "visa-3"
-        },
-        {
-          "type": "arrow",
-          "id": "visa-8"
-        }
-      ],
-      "updated": 1765047600000,
-      "link": null,
-      "locked": false,
-      "index": "a1"
+      "y": 505,
+      "w": 260,
+      "h": 126,
+      "pinned": false
     },
-    {
-      "id": "visa-3",
-      "type": "text",
-      "x": 38,
-      "y": 95,
-      "width": 185,
-      "height": 60,
-      "angle": 0,
-      "strokeColor": "#b88a00",
-      "backgroundColor": "transparent",
-      "fillStyle": "solid",
-      "strokeWidth": 2,
-      "strokeStyle": "solid",
-      "roughness": 1,
-      "opacity": 100,
-      "groupIds": [],
-      "frameId": null,
-      "roundness": null,
-      "seed": 1106959956,
-      "version": 1,
-      "versionNonce": 187366117,
-      "isDeleted": false,
-      "boundElements": null,
-      "updated": 1765047600000,
-      "link": null,
-      "locked": false,
-      "text": "GET /home\nhomeTitle: string\nhomeSubtitle: string?",
-      "originalText": "GET /home\nhomeTitle: string\nhomeSubtitle: string?",
-      "fontSize": 16,
-      "fontFamily": 8,
-      "lineHeight": 1.25,
-      "autoResize": true,
-      "textAlign": "center",
-      "verticalAlign": "middle",
-      "containerId": "visa-2",
-      "index": "a2"
+    "c2": {
+      "x": 0,
+      "y": 671,
+      "w": 260,
+      "h": 124,
+      "pinned": false
     },
-    {
-      "id": "visa-4",
-      "type": "rectangle",
-      "x": 340,
-      "y": 60,
-      "width": 260,
-      "height": 130,
-      "angle": 0,
-      "strokeColor": "#2563eb",
-      "backgroundColor": "#e3eeff",
-      "fillStyle": "solid",
-      "strokeWidth": 2,
-      "strokeStyle": "solid",
-      "roughness": 1,
-      "opacity": 100,
-      "groupIds": [],
-      "frameId": null,
-      "roundness": {
-        "type": 3
-      },
-      "seed": 1090182337,
-      "version": 1,
-      "versionNonce": 1722806908,
-      "isDeleted": false,
-      "boundElements": [
-        {
-          "type": "text",
-          "id": "visa-5"
-        },
-        {
-          "type": "arrow",
-          "id": "visa-8"
-        },
-        {
-          "type": "arrow",
-          "id": "visa-9"
-        }
-      ],
-      "updated": 1765047600000,
-      "link": null,
-      "locked": false,
-      "index": "a3"
+    "r1": {
+      "x": 380,
+      "y": 148,
+      "w": 260,
+      "h": 136,
+      "pinned": false
     },
-    {
-      "id": "visa-5",
-      "type": "text",
-      "x": 356,
-      "y": 103,
-      "width": 228,
-      "height": 45,
-      "angle": 0,
-      "strokeColor": "#2563eb",
-      "backgroundColor": "transparent",
-      "fillStyle": "solid",
-      "strokeWidth": 2,
-      "strokeStyle": "solid",
-      "roughness": 1,
-      "opacity": 100,
-      "groupIds": [],
-      "frameId": null,
-      "roundness": null,
-      "seed": 1073404718,
-      "version": 1,
-      "versionNonce": 851229939,
-      "isDeleted": false,
-      "boundElements": null,
-      "updated": 1765047600000,
-      "link": null,
-      "locked": false,
-      "text": "Show subtitle only when\nauto-renew is ON",
-      "originalText": "Show subtitle only when\nauto-renew is ON",
-      "fontSize": 18,
-      "fontFamily": 5,
-      "lineHeight": 1.25,
-      "autoResize": true,
-      "textAlign": "center",
-      "verticalAlign": "middle",
-      "containerId": "visa-4",
-      "index": "a4"
+    "n1": {
+      "x": 404,
+      "y": 300,
+      "w": 200,
+      "h": 120,
+      "pinned": false
     },
-    {
-      "id": "visa-6",
-      "type": "rectangle",
-      "x": 680,
-      "y": 30,
-      "width": 190,
-      "height": 190,
-      "angle": 0,
-      "strokeColor": "#475569",
-      "backgroundColor": "transparent",
-      "fillStyle": "solid",
-      "strokeWidth": 2,
-      "strokeStyle": "solid",
-      "roughness": 1,
-      "opacity": 100,
-      "groupIds": [],
-      "frameId": null,
-      "roundness": {
-        "type": 3
-      },
-      "seed": 1056627099,
-      "version": 1,
-      "versionNonce": 1310708322,
-      "isDeleted": false,
-      "boundElements": [
-        {
-          "type": "text",
-          "id": "visa-7"
-        },
-        {
-          "type": "arrow",
-          "id": "visa-9"
-        }
-      ],
-      "updated": 1765047600000,
-      "link": null,
-      "locked": false,
-      "index": "a5"
+    "f1": {
+      "x": 380,
+      "y": 460,
+      "w": 260,
+      "h": 116,
+      "pinned": false
     },
-    {
-      "id": "visa-7",
-      "type": "text",
-      "x": 718,
-      "y": 75,
-      "width": 114,
-      "height": 100,
-      "angle": 0,
-      "strokeColor": "#475569",
-      "backgroundColor": "transparent",
-      "fillStyle": "solid",
-      "strokeWidth": 2,
-      "strokeStyle": "solid",
-      "roughness": 1,
-      "opacity": 100,
-      "groupIds": [],
-      "frameId": null,
-      "roundness": null,
-      "seed": 1039849480,
-      "version": 1,
-      "versionNonce": 515061993,
-      "isDeleted": false,
-      "boundElements": null,
-      "updated": 1765047600000,
-      "link": null,
-      "locked": false,
-      "text": "Home\n\ntitleLabel\nsubtitleLabel\nrenewToggle",
-      "originalText": "Home\n\ntitleLabel\nsubtitleLabel\nrenewToggle",
-      "fontSize": 16,
-      "fontFamily": 8,
-      "lineHeight": 1.25,
-      "autoResize": true,
-      "textAlign": "center",
-      "verticalAlign": "middle",
-      "containerId": "visa-6",
-      "index": "a6"
+    "f2": {
+      "x": 380,
+      "y": 616,
+      "w": 260,
+      "h": 116,
+      "pinned": false
     },
-    {
-      "id": "visa-8",
-      "type": "arrow",
-      "x": 266,
-      "y": 125,
-      "width": 68,
-      "height": 0,
-      "angle": 0,
-      "strokeColor": "#b88a00",
-      "backgroundColor": "transparent",
-      "fillStyle": "solid",
-      "strokeWidth": 2,
-      "strokeStyle": "solid",
-      "roughness": 1,
-      "opacity": 100,
-      "groupIds": [],
-      "frameId": null,
-      "roundness": {
-        "type": 2
-      },
-      "seed": 1023071861,
-      "version": 1,
-      "versionNonce": 1621918832,
-      "isDeleted": false,
-      "boundElements": null,
-      "updated": 1765047600000,
-      "link": null,
-      "locked": false,
-      "points": [
-        [
-          0,
-          0
-        ],
-        [
-          68,
-          0
-        ]
-      ],
-      "lastCommittedPoint": null,
-      "startBinding": {
-        "elementId": "visa-2",
-        "focus": 0,
-        "gap": 6
-      },
-      "endBinding": {
-        "elementId": "visa-4",
-        "focus": 0,
-        "gap": 6
-      },
-      "startArrowhead": null,
-      "endArrowhead": "arrow",
-      "elbowed": false,
-      "index": "a7"
+    "d1": {
+      "x": 380,
+      "y": 772,
+      "w": 260,
+      "h": 154,
+      "pinned": false
     },
-    {
-      "id": "visa-9",
-      "type": "arrow",
-      "x": 606,
-      "y": 125,
-      "width": 68,
-      "height": 0,
-      "angle": 0,
-      "strokeColor": "#2563eb",
-      "backgroundColor": "transparent",
-      "fillStyle": "solid",
-      "strokeWidth": 2,
-      "strokeStyle": "solid",
-      "roughness": 1,
-      "opacity": 100,
-      "groupIds": [],
-      "frameId": null,
-      "roundness": {
-        "type": 2
-      },
-      "seed": 1006294242,
-      "version": 1,
-      "versionNonce": 8991591,
-      "isDeleted": false,
-      "boundElements": null,
-      "updated": 1765047600000,
-      "link": null,
-      "locked": false,
-      "points": [
-        [
-          0,
-          0
-        ],
-        [
-          68,
-          0
-        ]
-      ],
-      "lastCommittedPoint": null,
-      "startBinding": {
-        "elementId": "visa-4",
-        "focus": 0,
-        "gap": 6
-      },
-      "endBinding": {
-        "elementId": "visa-6",
-        "focus": 0,
-        "gap": 6
-      },
-      "startArrowhead": null,
-      "endArrowhead": "arrow",
-      "elbowed": false,
-      "index": "a8"
-    },
-    {
-      "id": "visa-10",
-      "type": "rectangle",
-      "x": 340,
-      "y": 240,
-      "width": 260,
-      "height": 80,
-      "angle": 0,
-      "strokeColor": "#a89a2e",
-      "backgroundColor": "#fff7ae",
-      "fillStyle": "solid",
-      "strokeWidth": 2,
-      "strokeStyle": "solid",
-      "roughness": 1,
-      "opacity": 100,
-      "groupIds": [],
-      "frameId": null,
-      "roundness": {
-        "type": 3
-      },
-      "seed": 148732798,
-      "version": 1,
-      "versionNonce": 790012899,
-      "isDeleted": false,
-      "boundElements": [
-        {
-          "type": "text",
-          "id": "visa-11"
-        }
-      ],
-      "updated": 1765047600000,
-      "link": null,
-      "locked": false,
-      "index": "a9"
-    },
-    {
-      "id": "visa-11",
-      "type": "text",
-      "x": 378,
-      "y": 260,
-      "width": 185,
-      "height": 40,
-      "angle": 0,
-      "strokeColor": "#a89a2e",
-      "backgroundColor": "transparent",
-      "fillStyle": "solid",
-      "strokeWidth": 2,
-      "strokeStyle": "solid",
-      "roughness": 1,
-      "opacity": 100,
-      "groupIds": [],
-      "frameId": null,
-      "roundness": null,
-      "seed": 165510417,
-      "version": 1,
-      "versionNonce": 1193089644,
-      "isDeleted": false,
-      "boundElements": null,
-      "updated": 1765047600000,
-      "link": null,
-      "locked": false,
-      "text": "What if the card is\nalready expired?  @ai",
-      "originalText": "What if the card is\nalready expired?  @ai",
-      "fontSize": 16,
-      "fontFamily": 5,
-      "lineHeight": 1.25,
-      "autoResize": true,
-      "textAlign": "center",
-      "verticalAlign": "middle",
-      "containerId": "visa-10",
-      "index": "aA"
+    "s1": {
+      "x": 760,
+      "y": 2,
+      "w": 200,
+      "h": 434,
+      "pinned": false
     }
-  ],
+  },
+  "free": [],
   "files": {}
 }

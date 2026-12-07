@@ -194,7 +194,7 @@ function hash(text: string): number {
 export function gettingStartedSketch(): FreeElement[] {
   const s = new Sketch('start');
   s.text(0, 0, 'One board per feature', { fontSize: 28 });
-  s.text(0, 44, 'Sketch freely here. Your AI agent will add typed cards (Phase 2).', {
+  s.text(0, 44, 'Sketch freely here. Ask your AI agent to map the feature: its cards appear in lanes.', {
     fontSize: 16,
     color: '#6b6b66',
   });
@@ -206,64 +206,25 @@ export function gettingStartedSketch(): FreeElement[] {
   return s.build();
 }
 
-export function visaDemoSketch(): FreeElement[] {
-  const s = new Sketch('visa');
-  s.text(0, 0, 'Visa Card Auto Renew: hand sketch (typed cards arrive in Phase 2)', {
-    fontSize: 20,
-    color: '#6b6b66',
-  });
-  const contract = s.box(0, 60, 260, 130, 'GET /home\nhomeTitle: string\nhomeSubtitle: string?', {
-    fill: '#fff4c2',
-    stroke: '#b88a00',
-    code: true,
-    fontSize: 16,
-  });
-  const rule = s.box(340, 60, 260, 130, 'Show subtitle only when\nauto-renew is ON', {
-    fill: '#e3eeff',
-    stroke: '#2563eb',
-  });
-  const screen = s.box(680, 30, 190, 190, 'Home\n\ntitleLabel\nsubtitleLabel\nrenewToggle', {
-    stroke: '#475569',
-    code: true,
-    fontSize: 16,
-  });
-  s.arrow(contract, rule, { color: '#b88a00' });
-  s.arrow(rule, screen, { color: '#2563eb' });
-  s.box(340, 240, 260, 80, 'What if the card is\nalready expired?  @ai', {
-    fill: '#fff7ae',
-    stroke: '#a89a2e',
-    fontSize: 16,
-  });
-  return s.build();
-}
-
+/** Phase status for "LogicBoard (self)", drawn above the typed cards. */
 export function selfBoardSketch(): FreeElement[] {
   const s = new Sketch('self');
-  s.text(0, 0, 'LogicBoard (self): what is built', { fontSize: 28 });
-  s.text(0, 44, 'Updated after each step. Phase 1 = boards + canvas.', { fontSize: 16, color: '#6b6b66' });
-  const core = s.box(0, 110, 250, 120, '@logicboard/core\nZod schemas\nboard store + files', {
-    fill: '#ddf6f2',
-    stroke: '#14b8a6',
-    fontSize: 16,
-  });
-  const server = s.box(330, 110, 250, 120, 'logicboard (server)\nREST + WebSocket\nfile watcher + CLI', {
-    fill: '#f0eaff',
-    stroke: '#7c3aed',
-    fontSize: 16,
-  });
-  const web = s.box(660, 110, 250, 120, '@logicboard/web\nsidebar + top bar\nExcalidraw canvas', {
-    fill: '#e3eeff',
-    stroke: '#2563eb',
-    fontSize: 16,
-  });
-  s.arrow(core, server, { color: '#14b8a6' });
-  s.arrow(server, web, { color: '#7c3aed' });
+  s.text(0, -330, 'LogicBoard (self): what is built', { fontSize: 28 });
+  s.text(
+    0,
+    -286,
+    'The cards below describe LogicBoard itself, written through the same operations as the MCP tools.',
+    {
+      fontSize: 16,
+      color: '#6b6b66',
+    },
+  );
   s.box(
     0,
-    280,
-    910,
-    150,
-    'Phase 1 ✓ boards, free drawing → layout.json, live reload from disk\nPhase 2 ☐ typed cards, links, lanes, MCP tools\nPhase 3 ☐ change sets, review mode, export',
+    -250,
+    760,
+    120,
+    'Phase 1 ✓ boards, free drawing → layout.json, live reload from disk\nPhase 2 ✓ typed cards, links, lanes, inspector, 19 MCP tools\nPhase 3 ☐ change sets in review mode, field diff, export',
     { fill: '#fff7ae', stroke: '#a89a2e', fontSize: 18, align: 'left' },
   );
   return s.build();

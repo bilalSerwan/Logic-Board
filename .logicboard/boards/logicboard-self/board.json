@@ -3,9 +3,330 @@
   "id": "logicboard-self",
   "title": "LogicBoard (self)",
   "archived": false,
-  "cards": [],
-  "links": [],
-  "notes": [],
-  "seq": {},
+  "cards": [
+    {
+      "id": "c1",
+      "type": "contract",
+      "method": "GET",
+      "endpoint": "/api/boards",
+      "fields": [
+        {
+          "name": "id",
+          "type": "string",
+          "nullable": false
+        },
+        {
+          "name": "title",
+          "type": "string",
+          "nullable": false
+        },
+        {
+          "name": "openNotes",
+          "type": "number",
+          "nullable": false
+        },
+        {
+          "name": "archived",
+          "type": "boolean",
+          "nullable": false
+        },
+        {
+          "name": "error",
+          "type": "string",
+          "nullable": true
+        }
+      ],
+      "description": "Sidebar list."
+    },
+    {
+      "id": "c2",
+      "type": "contract",
+      "method": "POST",
+      "endpoint": "/mcp",
+      "fields": [
+        {
+          "name": "jsonrpc",
+          "type": "\"2.0\"",
+          "nullable": false
+        },
+        {
+          "name": "method",
+          "type": "string",
+          "nullable": false
+        },
+        {
+          "name": "params",
+          "type": "object",
+          "nullable": true
+        }
+      ],
+      "description": "MCP Streamable HTTP: 19 tools, one session per agent. `logicboard mcp` bridges stdio here."
+    },
+    {
+      "id": "c3",
+      "type": "contract",
+      "method": "GET",
+      "endpoint": "/ws",
+      "fields": [
+        {
+          "name": "snapshot",
+          "type": "Board+Layout",
+          "nullable": false
+        },
+        {
+          "name": "apply",
+          "type": "BoardOp[]",
+          "nullable": false
+        },
+        {
+          "name": "setPosition",
+          "type": "Position",
+          "nullable": false
+        }
+      ],
+      "description": "WebSocket: live snapshots out, inspector edits and drags in."
+    },
+    {
+      "id": "st1",
+      "type": "state",
+      "name": "BoardStore",
+      "keys": [
+        {
+          "name": "boards",
+          "type": "Map<id, Board+Layout>"
+        },
+        {
+          "name": "openChangesets",
+          "type": "Map<id, ChangeSet>"
+        },
+        {
+          "name": "knownHash",
+          "type": "last 8 writes"
+        }
+      ]
+    },
+    {
+      "id": "st2",
+      "type": "state",
+      "name": "useApp",
+      "keys": [
+        {
+          "name": "current",
+          "type": "BoardSnapshot?"
+        },
+        {
+          "name": "selection",
+          "type": "string?"
+        },
+        {
+          "name": "inspectorOpen",
+          "type": "boolean"
+        }
+      ]
+    },
+    {
+      "id": "f1",
+      "type": "function",
+      "name": "BoardStore#apply",
+      "file": "packages/core/src/store/board-store.ts",
+      "symbol": "BoardStore",
+      "description": "All-or-nothing ops → validate → change set → auto-layout → one snapshot."
+    },
+    {
+      "id": "f2",
+      "type": "function",
+      "name": "autoLayout",
+      "file": "packages/core/src/layout/auto-layout.ts",
+      "symbol": "autoLayout",
+      "description": "Three lanes; ELK orders, then rows align and arrows skip the logic lane; pinned cards stay."
+    },
+    {
+      "id": "f3",
+      "type": "function",
+      "name": "createMcpServer",
+      "file": "packages/server/src/mcp/tools.ts",
+      "symbol": "createMcpServer",
+      "description": "The 19 MCP tools."
+    },
+    {
+      "id": "f4",
+      "type": "function",
+      "name": "Hub",
+      "file": "packages/server/src/ws/hub.ts",
+      "symbol": "Hub",
+      "description": "WebSocket hub."
+    },
+    {
+      "id": "f5",
+      "type": "function",
+      "name": "renderBoard",
+      "file": "packages/web/src/canvas/render/scene.ts",
+      "symbol": "renderBoard",
+      "description": "Board → Excalidraw skeletons (lanes, cards, links)."
+    },
+    {
+      "id": "f6",
+      "type": "function",
+      "name": "Inspector",
+      "file": "packages/web/src/panels/Inspector.tsx",
+      "symbol": "Inspector",
+      "description": "Typed forms; sends board:apply."
+    },
+    {
+      "id": "s1",
+      "type": "screen",
+      "name": "Board",
+      "elements": [
+        {
+          "name": "sidebar"
+        },
+        {
+          "name": "topBar"
+        },
+        {
+          "name": "reLayoutButton"
+        },
+        {
+          "name": "canvas"
+        },
+        {
+          "name": "inspector"
+        },
+        {
+          "name": "reviewModeButton"
+        }
+      ]
+    },
+    {
+      "id": "r1",
+      "type": "rule",
+      "text": "AI writes outside a change set open \"Untitled AI change\"",
+      "condition": "author === 'ai' && !openChangeset",
+      "affects": []
+    },
+    {
+      "id": "r2",
+      "type": "rule",
+      "text": "Generated card shapes are rebuilt from board.json; edit cards in the inspector",
+      "affects": [
+        "s1.canvas",
+        "s1.inspector"
+      ]
+    },
+    {
+      "id": "d1",
+      "type": "decision",
+      "text": "Inspector edits go as typed ops (board:apply), not JSON Patch",
+      "reason": "One validation path for agents and people; no fast-json-patch dependency.",
+      "date": "2026-12-06",
+      "by": "ai"
+    },
+    {
+      "id": "d2",
+      "type": "decision",
+      "text": "Layout runs on the server only",
+      "reason": "elkjs stays out of the browser bundle; agents and the browser get positions in the same snapshot.",
+      "date": "2026-12-06",
+      "by": "ai"
+    }
+  ],
+  "links": [
+    {
+      "id": "l1",
+      "from": "r2",
+      "to": "s1.canvas",
+      "type": "decides"
+    },
+    {
+      "id": "l2",
+      "from": "r2",
+      "to": "s1.inspector",
+      "type": "decides"
+    },
+    {
+      "id": "l3",
+      "from": "c1.title",
+      "to": "s1.sidebar",
+      "type": "displays"
+    },
+    {
+      "id": "l4",
+      "from": "c3.snapshot",
+      "to": "s1.canvas",
+      "type": "displays"
+    },
+    {
+      "id": "l5",
+      "from": "s1.inspector",
+      "to": "f6",
+      "type": "calls"
+    },
+    {
+      "id": "l6",
+      "from": "s1.canvas",
+      "to": "f5",
+      "type": "calls"
+    },
+    {
+      "id": "l7",
+      "from": "f6",
+      "to": "c3",
+      "type": "uses"
+    },
+    {
+      "id": "l8",
+      "from": "f6",
+      "to": "st2",
+      "type": "uses"
+    },
+    {
+      "id": "l9",
+      "from": "f3",
+      "to": "c2",
+      "type": "uses"
+    },
+    {
+      "id": "l10",
+      "from": "f3",
+      "to": "st1",
+      "type": "uses"
+    },
+    {
+      "id": "l11",
+      "from": "f4",
+      "to": "st1",
+      "type": "uses"
+    },
+    {
+      "id": "l12",
+      "from": "f1",
+      "to": "st1",
+      "type": "uses"
+    },
+    {
+      "id": "l13",
+      "from": "f2",
+      "to": "st1",
+      "type": "uses"
+    }
+  ],
+  "notes": [
+    {
+      "id": "n1",
+      "text": "Phase 3 next: review mode (dim unchanged cards, change-set bar), field-level diff, export PNG/SVG/MD.",
+      "assignee": "ai",
+      "resolved": false
+    }
+  ],
+  "seq": {
+    "c": 3,
+    "st": 2,
+    "f": 6,
+    "s": 1,
+    "r": 2,
+    "l": 13,
+    "d": 2,
+    "n": 1
+  },
   "updatedAt": "2026-12-06T12:00:00.000Z"
 }

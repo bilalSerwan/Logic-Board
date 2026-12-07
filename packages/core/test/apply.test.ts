@@ -159,7 +159,7 @@ describe('change sets', () => {
   });
 
   test('an AI write outside a change set auto-opens one that ends after the quiet period', async () => {
-    // ELK waits on timers internally, so this store skips layout under fake timers.
+    // ELK (layout) waits on timers internally, so this store skips layout under fake timers.
     await store.close();
     store = await BoardStore.open(root, {
       debounceMs: 5,
