@@ -18,7 +18,7 @@ export type ThemePref = 'light' | 'dark' | 'system';
 export interface AppState {
   connected: boolean;
   /** Server root folder and whether `.logicboard/` exists. Undefined until the first hello. */
-  workspace: { root: string; exists: boolean; version: string } | undefined;
+  workspace: { root: string; exists: boolean; version: string; jiraBaseUrl?: string } | undefined;
   boards: BoardListItem[];
   currentId: string | undefined;
   /** Latest snapshot of the current board. */
@@ -42,6 +42,8 @@ export interface AppState {
   reviewMode: boolean;
   /** Bumped to ask the canvas to scroll the selection into view. */
   focusRequest: number;
+  /** A card to focus once its board has opened (search results on another board). */
+  pendingFocus: string | undefined;
   /** The current board's Function cards checked against the code. */
   code: CodeStatus;
   /** Other people on the current board (team mode, or your other tabs). */
@@ -77,6 +79,7 @@ export const useApp = create<AppState>(() => ({
   changesets: [],
   reviewMode: false,
   focusRequest: 0,
+  pendingFocus: undefined,
   code: {},
   peers: [],
   myName: storedName || `Guest ${Math.floor(100 + Math.random() * 900)}`,
@@ -128,7 +131,12 @@ function handle(msg: ServerMessage): void {
   switch (msg.type) {
     case 'hello':
       useApp.setState({
-        workspace: { root: msg.root, exists: msg.workspace, version: msg.version },
+        workspace: {
+          root: msg.root,
+          exists: msg.workspace,
+          version: msg.version,
+          ...(msg.jiraBaseUrl ? { jiraBaseUrl: msg.jiraBaseUrl } : {}),
+        },
         editor: msg.editor,
       });
       break;
@@ -251,6 +259,21 @@ export function setReviewMode(on: boolean): void {
 /** Select a card and scroll the canvas to it (review bar, inspector links). */
 export function focusItem(id: string): void {
   useApp.setState((s) => ({ selection: id, focusRequest: s.focusRequest + 1 }));
+}
+
+/** Open a card or note on any board (search results). */
+export function openItem(boardId: string, itemId: string): void {
+  if (useApp.getState().currentId === boardId && useApp.getState().current) return focusItem(itemId);
+  selectBoard(boardId);
+  useApp.setState({ pendingFocus: itemId });
+}
+
+/** Called by the canvas once a board is drawn: focus the card a search result asked for. */
+export function takePendingFocus(): void {
+  const id = useApp.getState().pendingFocus;
+  if (!id) return;
+  useApp.setState({ pendingFocus: undefined });
+  focusItem(id);
 }
 
 export function select(id: string | undefined): void {

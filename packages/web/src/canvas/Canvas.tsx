@@ -13,6 +13,7 @@ import {
   sendPresence,
   setPosition,
   showToast,
+  takePendingFocus,
   useApp,
 } from '../state/store';
 import { buildCardElements, countCards, isLb } from './cardScene';
@@ -246,6 +247,8 @@ export default function Canvas({ boardId, snapshot, theme, readOnly }: Props) {
       apiRef.current = excalidraw;
       // For e2e tests and debugging in the browser console.
       (window as unknown as { __logicboard?: unknown }).__logicboard = { excalidraw };
+      // A search result on another board: focus its card once this board is on screen.
+      setTimeout(takePendingFocus, 0);
       syncRef.current = new FreeSync<ExcalidrawElement>({
         boardId,
         rev: snapshot.rev,

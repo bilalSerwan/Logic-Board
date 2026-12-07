@@ -1,7 +1,13 @@
-import { TEMPLATES, TEMPLATE_NAMES, type BoardListItem, type TemplateName } from '@logicboard/core/browser';
+import {
+  TEMPLATES,
+  TEMPLATE_NAMES,
+  type BoardListItem,
+  type SearchHit,
+  type TemplateName,
+} from '@logicboard/core/browser';
 import { useEffect, useRef, useState } from 'react';
 import { api } from '../state/api';
-import { attempt, selectBoard, useApp } from '../state/store';
+import { attempt, openItem, selectBoard, useApp } from '../state/store';
 
 export function Sidebar() {
   const boards = useApp((s) => s.boards);
@@ -15,6 +21,7 @@ export function Sidebar() {
   const [template, setTemplate] = useState<TemplateName>('blank');
 
   const q = query.trim().toLowerCase();
+  const hits = useSearch(q);
   const match = (b: BoardListItem) => !q || b.title.toLowerCase().includes(q) || b.id.includes(q);
   const open = boards.filter((b) => !b.archived && match(b));
   const archived = boards.filter((b) => b.archived && match(b));
@@ -53,8 +60,29 @@ export function Sidebar() {
         {open.map((b) => (
           <BoardRow key={b.id} board={b} active={b.id === currentId} />
         ))}
-        {open.length === 0 && q && <li className="section-label">No match</li>}
+        {open.length === 0 && q && !hits.length && <li className="section-label">No match</li>}
       </ul>
+      {hits.length > 0 && (
+        <>
+          <div className="section-label">In cards and notes</div>
+          <ul className="search-hits" aria-label="Search results">
+            {hits.map((h) => (
+              <li key={`${h.boardId}/${h.itemId}`}>
+                <button
+                  className="search-hit"
+                  title={`${h.boardTitle} › ${h.label}`}
+                  onClick={() => openItem(h.boardId, h.itemId!)}
+                >
+                  <span className={`hit-kind ${h.kind}`}>{h.kind}</span>
+                  <span className="hit-label">{h.label}</span>
+                  {h.match !== h.label && <span className="hit-match">{h.match}</span>}
+                  <span className="hit-board">{h.boardTitle}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
       {creating ? (
         <div className="new-board-form">
           <input
@@ -123,6 +151,29 @@ export function Sidebar() {
       </div>
     </nav>
   );
+}
+
+/** Cards and notes on any board that match the sidebar search (board titles are filtered above). */
+function useSearch(q: string): SearchHit[] {
+  const [hits, setHits] = useState<SearchHit[]>([]);
+  useEffect(() => {
+    if (q.length < 2) {
+      setHits([]);
+      return;
+    }
+    let live = true;
+    const timer = setTimeout(() => {
+      void api.search(q).then(
+        (all) => live && setHits(all.filter((h) => h.itemId).slice(0, 20)),
+        () => live && setHits([]),
+      );
+    }, 150);
+    return () => {
+      live = false;
+      clearTimeout(timer);
+    };
+  }, [q]);
+  return hits;
 }
 
 function BoardRow({ board, active }: { board: BoardListItem; active: boolean }) {

@@ -6,6 +6,7 @@ import {
   LogicBoardError,
   TEMPLATES,
   TEMPLATE_NAMES,
+  searchBoards,
   VERSION,
   boardToMarkdown,
   type BoardStore,
@@ -84,6 +85,17 @@ export function registerRoutes(
   });
 
   app.get('/api/boards', async () => store.list());
+
+  app.get<{ Querystring: { q?: string } }>('/api/search', async (req) => {
+    const ids = store
+      .list()
+      .filter((b) => !b.error)
+      .map((b) => b.id);
+    return searchBoards(
+      ids.map((id) => ({ id, board: store.get(id).board })),
+      String(req.query.q ?? '').slice(0, 200),
+    );
+  });
 
   app.post('/api/boards', async (req, reply) => {
     const body = parseBody(CreateBody, req.body);

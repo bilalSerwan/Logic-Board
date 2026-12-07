@@ -7,6 +7,7 @@ import {
   LogicBoardError,
   TEMPLATES,
   TEMPLATE_NAMES,
+  searchBoards,
   RemoveCardInput,
   UnlinkInput,
   UpdateCardInput,
@@ -186,6 +187,38 @@ export function createMcpServer(ctx: McpContext): McpServer {
       return text(lines.length ? lines.join('\n') : 'No boards yet. Create one with create_board.', {
         boards,
       });
+    },
+    { readOnlyHint: true },
+  );
+
+  tool(
+    'search',
+    'Search all boards',
+    'Use to find where something already lives before adding it: an endpoint, field, screen element, function, file, rule or note, on any board. Plain text, case-insensitive. Example: {"query": "homeSubtitle"} → "visa-auto-renew › GET /home (contract) c1: homeSubtitle: string?".',
+    {
+      query: z
+        .string()
+        .min(1)
+        .max(200)
+        .describe('Text to look for, e.g. "homeSubtitle", "/cards", "FL-1234".'),
+      boardId: boardIdParam.optional().describe('Only this board. Omit to search every board.'),
+    },
+    ({ query, boardId }) => {
+      const ids = boardId
+        ? [resolveBoardId(store, boardId)]
+        : store
+            .list()
+            .filter((b) => !b.error)
+            .map((b) => b.id);
+      const hits = searchBoards(
+        ids.map((id) => ({ id, board: store.get(id).board })),
+        query,
+      );
+      const lines = hits.map(
+        (h) =>
+          `${h.boardId} › ${h.kind === 'board' ? h.label : `${h.label} (${h.kind}) ${h.itemId}`}${h.match === h.label ? '' : `: ${h.match}`}`,
+      );
+      return text(lines.length ? lines.join('\n') : `Nothing matches "${query}".`, { hits });
     },
     { readOnlyHint: true },
   );

@@ -5,6 +5,7 @@ import type {
   BoardListItem,
   BoardRefs,
   BoardSnapshot,
+  SearchHit,
   TemplateName,
 } from '@logicboard/core/browser';
 
@@ -28,6 +29,7 @@ export const api = {
   listBoards: () => request<BoardListItem[]>('GET', '/api/boards'),
   getBoard: (id: string) => request<BoardSnapshot>('GET', `/api/boards/${encodeURIComponent(id)}`),
   markdownUrl: (id: string) => `/api/boards/${encodeURIComponent(id)}/export.md`,
+  search: (q: string) => request<SearchHit[]>('GET', `/api/search?q=${encodeURIComponent(q)}`),
   createBoard: (title: string, template: TemplateName = 'blank') =>
     request<Board>('POST', '/api/boards', { title, template }),
   patchBoard: (id: string, patch: { title?: string; archived?: boolean; refs?: BoardRefs | null }) =>

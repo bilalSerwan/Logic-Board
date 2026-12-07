@@ -1,4 +1,4 @@
-import type { BrowserExportFormat } from '@logicboard/core/browser';
+import { jiraUrl, type BrowserExportFormat } from '@logicboard/core/browser';
 import { useEffect, useRef, useState } from 'react';
 import { unreviewedCount } from '../inspector/review';
 import { api } from '../state/api';
@@ -46,7 +46,7 @@ export function TopBar({ theme }: { theme: 'light' | 'dark' }) {
           <Branch /> {board.refs.branch}
         </span>
       )}
-      {board?.refs?.jira && <span className="chip jira">{board.refs.jira}</span>}
+      {board?.refs?.jira && <JiraChip jiraKey={board.refs.jira} />}
       {board?.refs?.pr && (
         <a className="chip" href={board.refs.pr} target="_blank" rel="noreferrer">
           PR ↗
@@ -177,5 +177,22 @@ function People() {
         {initials(myName)}
       </button>
     </div>
+  );
+}
+
+/** The board's Jira key; a link to the issue when config.json names the Jira site (jiraBaseUrl). */
+function JiraChip({ jiraKey }: { jiraKey: string }) {
+  const href = jiraUrl(
+    useApp((s) => s.workspace),
+    jiraKey,
+  );
+  return href ? (
+    <a className="chip jira" href={href} target="_blank" rel="noreferrer" title={`Open ${jiraKey} in Jira`}>
+      {jiraKey}
+    </a>
+  ) : (
+    <span className="chip jira" title="Set jiraBaseUrl in .logicboard/config.json to link this key">
+      {jiraKey}
+    </span>
   );
 }

@@ -110,6 +110,12 @@ input.board-title {
   border: none;
   white-space: nowrap;
 }
+a.chip {
+  text-decoration: none;
+}
+a.chip:hover {
+  text-decoration: underline;
+}
 .chip.jira {
   background: var(--lb-jira-bg);
   color: var(--lb-jira);
@@ -973,4 +979,53 @@ input.board-title {
   font-size: 11px;
   font-weight: 700;
   cursor: pointer;
+}
+
+/* Sidebar search results (cards and notes on any board). */
+.search-hits {
+  list-style: none;
+  margin: 0 0 8px;
+  padding: 0 6px;
+}
+.search-hit {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0 6px;
+  width: 100%;
+  text-align: left;
+  font: inherit;
+  font-size: 12px;
+  padding: 4px 6px;
+  border: 0;
+  border-radius: var(--lb-radius);
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+.search-hit:hover {
+  background: var(--lb-border);
+}
+.hit-kind {
+  font-size: 10px;
+  text-transform: uppercase;
+  opacity: 0.6;
+  align-self: center;
+}
+.hit-label {
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.hit-match,
+.hit-board {
+  grid-column: 2;
+  opacity: 0.7;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.hit-board {
+  font-size: 11px;
+  opacity: 0.5;
 }

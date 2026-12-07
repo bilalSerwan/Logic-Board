@@ -1,5 +1,5 @@
 import { spawn, type ChildProcess } from 'node:child_process';
-import { cp, mkdtemp, readFile, rm } from 'node:fs/promises';
+import { cp, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -14,9 +14,17 @@ export interface TestServer {
 }
 
 /** Run the built `logicboard` CLI on a fresh temp copy of examples/demo-repo. */
-export async function startServer(extraArgs: string[] = []): Promise<TestServer> {
+export async function startServer(
+  extraArgs: string[] = [],
+  config: Record<string, unknown> = {},
+): Promise<TestServer> {
   const workdir = await mkdtemp(join(tmpdir(), 'lb-e2e-'));
   await cp(join(repoRoot, 'examples', 'demo-repo'), workdir, { recursive: true });
+  if (Object.keys(config).length) {
+    const file = join(workdir, '.logicboard', 'config.json');
+    const current = JSON.parse(await readFile(file, 'utf8')) as Record<string, unknown>;
+    await writeFile(file, JSON.stringify({ ...current, ...config }, null, 2));
+  }
   await rm(join(workdir, '.logicboard', '.runtime.json'), { force: true });
   const server: ChildProcess = spawn(
     process.execPath,

@@ -78,7 +78,15 @@ export interface ChangeSetInfo {
 }
 
 export type ServerMessage =
-  | { type: 'hello'; version: string; root: string; workspace: boolean; editor: WorkspaceConfig['editor'] }
+  | {
+      type: 'hello';
+      version: string;
+      root: string;
+      workspace: boolean;
+      editor: WorkspaceConfig['editor'];
+      /** config.json `jiraBaseUrl`: turns the board's Jira key into a link. */
+      jiraBaseUrl?: string;
+    }
   | { type: 'boards:list'; boards: BoardListItem[] }
   | ({ type: 'board:snapshot'; boardId: string } & BoardSnapshot)
   | { type: 'layout:ack'; boardId: string; rev: number }

@@ -74,7 +74,7 @@ async function visa() {
 const B = 'visa-card-auto-renew';
 
 describe('tool list', () => {
-  test('21 tools, each with a description that says when to use it', async () => {
+  test('22 tools, each with a description that says when to use it', async () => {
     const { tools } = await client.listTools();
     expect(tools.map((t) => t.name).sort()).toEqual(
       [
@@ -91,6 +91,7 @@ describe('tool list', () => {
         'link',
         'list_boards',
         'remove_card',
+        'search',
         'sync_from_code',
         'unlink',
         'update_card',
@@ -134,6 +135,20 @@ describe('boards', () => {
     const api = store.get('t-api-screen').board;
     expect(api.links.map((l) => l.type)).toEqual(['displays', 'displays', 'decides']);
     await fails('create_board', { title: 'X', template: 'nope' }, /template/);
+  });
+
+  test('search finds cards, rows and notes across boards', async () => {
+    await visa();
+    await ok('create_board', { title: 'Login', template: 'api-screen' });
+    const res = await ok('search', { query: 'homeTitle' });
+    expect(res.text).toMatch(/^visa-card-auto-renew › GET \/home \(contract\) c\d+: homeTitle: string/);
+    expect(res.data.hits[0]).toMatchObject({ boardId: B, kind: 'contract' });
+    expect(
+      (await ok('search', { query: 'Screen', boardId: 'login' })).data.hits.every(
+        (h: { boardId: string }) => h.boardId === 'login',
+      ),
+    ).toBe(true);
+    expect((await ok('search', { query: 'zzz-nothing' })).text).toBe('Nothing matches "zzz-nothing".');
   });
 
   test('list_boards', async () => {

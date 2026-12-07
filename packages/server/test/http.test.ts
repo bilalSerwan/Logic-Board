@@ -69,6 +69,19 @@ describe('boards API', () => {
     expect(bad.statusCode).toBe(400);
   });
 
+  test('search across boards', async () => {
+    await app.inject({
+      method: 'POST',
+      url: '/api/boards',
+      payload: { title: 'Crash on login', template: 'bug' },
+    });
+    const hits = (await app.inject('/api/search?q=brokenElement')).json();
+    expect(hits).toEqual([
+      expect.objectContaining({ boardId: 'crash-on-login', kind: 'screen', label: 'AffectedScreen' }),
+    ]);
+    expect((await app.inject('/api/search?q=')).json()).toEqual([]);
+  });
+
   test('rename and archive via PATCH', async () => {
     await create('Login with OTP');
     const res = await app.inject({

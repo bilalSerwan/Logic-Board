@@ -224,6 +224,11 @@ export const WorkspaceConfig = z.object({
   editor: z.enum(['vscode', 'cursor']).default('vscode'),
   port: z.number().int().min(1).max(65535).default(4317),
   theme: z.enum(['system', 'light', 'dark']).default('system'),
+  /** Jira site, e.g. "https://acme.atlassian.net": the board's Jira key links to <site>/browse/<key>. */
+  jiraBaseUrl: z
+    .string()
+    .regex(/^https?:\/\/[^\s]+$/, 'jiraBaseUrl must start with http:// or https://')
+    .optional(),
 });
 
 // ---- types ------------------------------------------------------------------
@@ -254,3 +259,12 @@ export type Layout = z.infer<typeof Layout>;
 export type Op = z.infer<typeof Op>;
 export type ChangeSet = z.infer<typeof ChangeSet>;
 export type WorkspaceConfig = z.infer<typeof WorkspaceConfig>;
+
+/** The Jira page for an issue key, when the workspace names its Jira site. */
+export function jiraUrl(
+  config: { jiraBaseUrl?: string | undefined } | undefined,
+  key: string,
+): string | undefined {
+  if (!config?.jiraBaseUrl || !/^[A-Z][A-Z0-9_]*-\d+$/i.test(key.trim())) return undefined;
+  return `${config.jiraBaseUrl.replace(/\/+$/, '')}/browse/${encodeURIComponent(key.trim())}`;
+}

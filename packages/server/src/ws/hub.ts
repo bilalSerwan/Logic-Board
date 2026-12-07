@@ -162,6 +162,7 @@ export class Hub {
       root: this.store.root,
       workspace: existsSync(this.store.paths.config),
       editor: this.store.config.editor,
+      ...(this.store.config.jiraBaseUrl ? { jiraBaseUrl: this.store.config.jiraBaseUrl } : {}),
     });
     this.send(client, { type: 'boards:list', boards: this.store.list() });
   }
