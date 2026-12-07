@@ -1,7 +1,10 @@
 import { extname } from 'node:path';
 import {
+  Board,
   BoardRefs,
+  Layout,
   LogicBoardError,
+  compareVersions,
   TEMPLATES,
   TEMPLATE_NAMES,
   searchBoards,
@@ -133,6 +136,55 @@ export function registerRoutes(app: FastifyInstance): void {
     if (body.refs !== undefined) patch.refs = body.refs;
     const { board, rev } = store.updateMeta(req.params.id, patch);
     return { board, rev };
+  });
+
+  // Board history (FR-21): every saved version, on servers whose storage keeps them.
+  app.get<{ Params: { id: string } }>('/api/boards/:id/history', async (req) => {
+    const { store } = workspaceOf(req);
+    store.get(req.params.id);
+    const backend = store.backend;
+    if (!backend.versions)
+      return {
+        versions: [],
+        unavailable: `History is kept on the account server (logicboard serve). In a repo, use git log .logicboard/boards/${req.params.id}/`,
+      };
+    return {
+      versions: backend
+        .versions(`boards/${req.params.id}/board.json`, 500)
+        .map((v) => ({ rev: v.id, at: v.at })),
+    };
+  });
+
+  app.get<{ Params: { id: string; rev: string } }>('/api/boards/:id/history/:rev', async (req) => {
+    const { store } = workspaceOf(req);
+    const { layout: liveLayout } = store.get(req.params.id);
+    const backend = store.backend;
+    const rev = Number(req.params.rev);
+    if (!backend.versions || !backend.version || !Number.isInteger(rev))
+      throw new LogicBoardError('NOT_FOUND', 'No such version.');
+    const path = `boards/${req.params.id}/board.json`;
+    const list = backend.versions(path, 500);
+    const at = list.findIndex((v) => v.id === rev);
+    if (at < 0) throw new LogicBoardError('NOT_FOUND', `Version ${rev} of this board is not kept.`);
+    const board = Board.parse(JSON.parse(backend.version(path, rev)!));
+    const prevRev = list[at + 1]?.id;
+    const previous =
+      prevRev === undefined ? undefined : Board.parse(JSON.parse(backend.version(path, prevRev)!));
+    // The layout is saved just after its board: take the last one before the next board version.
+    const nextRev = at > 0 ? list[at - 1]!.id : undefined;
+    const layoutText =
+      nextRev === undefined ? undefined : backend.version(`boards/${req.params.id}/layout.json`, nextRev - 1);
+    const layout = layoutText ? Layout.parse(JSON.parse(layoutText)) : liveLayout;
+    const diff = compareVersions(previous, board);
+    return {
+      rev,
+      at: list[at]!.at,
+      ...(prevRev === undefined ? {} : { previous: prevRev }),
+      board: diff.board,
+      layout,
+      counts: diff.counts,
+      removed: diff.removed,
+    };
   });
 
   app.post<{ Params: { id: string }; Querystring: { fileId?: string } }>(

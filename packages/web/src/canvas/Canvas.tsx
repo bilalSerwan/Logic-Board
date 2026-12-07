@@ -26,6 +26,8 @@ interface Props {
   snapshot: BoardSnapshot;
   theme: 'light' | 'dark';
   readOnly: boolean;
+  /** A saved version (history): never merges live changes and never sends any. */
+  frozen?: boolean;
 }
 
 type Viewport = Pick<AppState, 'scrollX' | 'scrollY'> & { zoom: number };
@@ -57,7 +59,7 @@ const blobToDataUrl = (blob: Blob) =>
     reader.readAsDataURL(blob);
   });
 
-export default function Canvas({ boardId, snapshot, theme, readOnly }: Props) {
+export default function Canvas({ boardId, snapshot, theme, readOnly, frozen = false }: Props) {
   const apiRef = useRef<ExcalidrawImperativeAPI | null>(null);
   const syncRef = useRef<FreeSync<ExcalidrawElement> | null>(null);
   /** Excalidraw fileId → where the image lives in the board's assets/. */
@@ -244,7 +246,7 @@ export default function Canvas({ boardId, snapshot, theme, readOnly }: Props) {
   }, [theme]);
 
   const initialData = useMemo(() => {
-    const viewport = loadViewport(boardId);
+    const viewport = frozen ? undefined : loadViewport(boardId);
     setCards(
       buildCardElements(snapshot.board, snapshot.layout, theme, {
         review: reviewRef.current,
@@ -323,12 +325,13 @@ export default function Canvas({ boardId, snapshot, theme, readOnly }: Props) {
             captureUpdate: CaptureUpdateAction.NEVER,
           }),
         getFiles: referencedFiles,
-        send: (msg) => connection.send(msg),
+        send: (msg) => !frozen && connection.send(msg),
       });
       void loadFiles(snapshot.layout.files);
       void loadScreenshots();
       // First visit to a board: fit the whole board in view, but never zoom in past 100%.
-      if (!loadViewport(boardId)) {
+      // A saved version always opens with the whole board in view.
+      if (frozen || !loadViewport(boardId)) {
         setTimeout(() => {
           excalidraw.scrollToContent(undefined, { fitToViewport: true, viewportZoomFactor: 0.9 });
           if (excalidraw.getAppState().zoom.value > 1) {
@@ -349,6 +352,7 @@ export default function Canvas({ boardId, snapshot, theme, readOnly }: Props) {
   useEffect(
     () =>
       onBoardMessage((msg) => {
+        if (frozen) return;
         const sync = syncRef.current;
         if (!sync) return;
         if (msg.type === 'board:snapshot') {
@@ -364,7 +368,7 @@ export default function Canvas({ boardId, snapshot, theme, readOnly }: Props) {
           sync.onConflict();
         }
       }),
-    [loadFiles, loadScreenshots, rebuildCards],
+    [loadFiles, loadScreenshots, rebuildCards, frozen],
   );
 
   // Cards are drawn with the theme's own colors (not Excalidraw's invert), so rebuild on theme change.
@@ -495,6 +499,7 @@ export default function Canvas({ boardId, snapshot, theme, readOnly }: Props) {
       showToast('Remove cards from the inspector, so their links go too.');
       setTimeout(applyCards);
     }
+    if (frozen) return; // a saved version: nothing to upload or remember
     uploadNewFiles(files);
     setCount(free.filter((el) => !el.isDeleted).length);
     clearTimeout(viewportTimer.current);

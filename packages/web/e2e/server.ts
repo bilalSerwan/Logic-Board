@@ -108,7 +108,7 @@ export async function startAccountServer(extraArgs: string[] = []): Promise<{
 }
 
 /** A minimal MCP client over Streamable HTTP (plain fetch), as an agent would connect. */
-export async function mcpClient(url: string, name = 'e2e-agent') {
+export async function mcpClient(url: string, name = 'e2e-agent', headers: Record<string, string> = {}) {
   let session: string | undefined;
   let id = 0;
   const post = async (body: Record<string, unknown>) => {
@@ -117,6 +117,7 @@ export async function mcpClient(url: string, name = 'e2e-agent') {
       headers: {
         'content-type': 'application/json',
         accept: 'application/json, text/event-stream',
+        ...headers,
         ...(session ? { 'mcp-session-id': session } : {}),
       },
       body: JSON.stringify({ jsonrpc: '2.0', ...body }),

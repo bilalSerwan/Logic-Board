@@ -7,7 +7,7 @@ import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
-import { repoRoot, startAccountServer } from './server';
+import { mcpClient, repoRoot, startAccountServer } from './server';
 
 let srv: Awaited<ReturnType<typeof startAccountServer>>;
 
@@ -110,4 +110,41 @@ test('logicboard login: the CLI shows a code, the browser approves it', async ({
   await page.getByRole('button', { name: 'Dev' }).click();
   await expect(page.getByRole('list', { name: 'API tokens' })).toContainText('logicboard CLI on');
   await rm(configDir, { recursive: true, force: true });
+});
+
+test('history: an agent with an API token makes changes; the slider shows each version', async ({ page }) => {
+  await page.goto(srv.url);
+  await signUp(page, 'sara@example.com', 'Sara');
+  await expect(page.getByRole('combobox', { name: 'Team' })).toBeVisible();
+  const made = await page.request.post(`${srv.url}/api/auth/tokens`, { data: { name: 'Agent' } });
+  const { token } = (await made.json()) as { token: string };
+
+  const agent = await mcpClient(srv.url, 'claude-code', { authorization: `Bearer ${token}` });
+  await agent.call('create_board', { title: 'Payments' });
+  await agent.call('begin_changeset', { boardId: 'payments', title: 'Refund rules' });
+  await agent.call('upsert_rule', { boardId: 'payments', text: 'Refund within 30 days' });
+  await page.waitForTimeout(400); // separate saves
+  await agent.call('upsert_rule', { boardId: 'payments', text: 'Refund to the original card' });
+
+  await page.locator('.board-item', { hasText: 'Payments' }).click();
+  // The change set is credited to the person and the agent.
+  await page.getByRole('button', { name: /Review mode/ }).click();
+  await expect(page.getByRole('region', { name: 'Change set' })).toContainText('Sara');
+  await expect(page.getByRole('region', { name: 'Change set' })).toContainText('via claude-code');
+  await page.getByRole('button', { name: /Review mode/ }).click();
+
+  await page.getByRole('button', { name: 'History' }).click();
+  const bar = page.getByRole('region', { name: 'Board history' });
+  await expect(bar).toContainText('Latest version');
+  await expect(bar).toContainText('1 new');
+  await expect(page.getByText('Viewing a saved version, read-only')).toBeVisible();
+  const slider = bar.getByRole('slider', { name: 'Version' });
+  const max = Number(await slider.getAttribute('max'));
+  expect(max).toBeGreaterThanOrEqual(2);
+  await bar.getByRole('button', { name: 'Older version' }).click();
+  await expect(bar).toContainText(`Version ${max} of ${max + 1}`);
+  await slider.fill('0');
+  await expect(bar).toContainText('First saved version');
+  await bar.getByRole('button', { name: 'Back to live' }).click();
+  await expect(bar).toBeHidden();
 });

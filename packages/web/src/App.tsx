@@ -2,7 +2,9 @@ import { Suspense, lazy, useEffect, useState } from 'react';
 import { attempt, initWorkspace, select, setReviewMode, useApp } from './state/store';
 import { EmptyState } from './panels/EmptyState';
 import { Inspector, composeNote } from './panels/Inspector';
+import { HistoryBar } from './panels/HistoryBar';
 import { ReviewBar } from './panels/ReviewBar';
+import { useHistory } from './state/history';
 import { Sidebar } from './panels/Sidebar';
 import { TopBar } from './panels/TopBar';
 import { startScreenshotPaste } from './state/screenshots';
@@ -77,6 +79,8 @@ function BoardArea({ theme }: { theme: 'light' | 'dark' }) {
   const boardError = useApp((s) => s.boardError);
   const connected = useApp((s) => s.connected);
   const reviewMode = useApp((s) => s.reviewMode);
+  const history = useHistory();
+  const inHistory = !!history.boardId && history.boardId === currentId;
   const [snapshotForCanvas, setSnapshotForCanvas] = useState(current);
 
   // The canvas is seeded once per board; later snapshots are merged inside it.
@@ -135,8 +139,25 @@ function BoardArea({ theme }: { theme: 'light' | 'dark' }) {
           {`The file on disk is invalid, showing the last valid version:\n${boardError}`}
         </div>
       )}
+      {inHistory && (
+        <div className="banner history" role="status">
+          Viewing a saved version, read-only. Changes since the version before are badged.
+        </div>
+      )}
       <div className="canvas-wrap">
-        {snapshotForCanvas && snapshotForCanvas.boardId === currentId && (
+        {inHistory && history.view && (
+          <Suspense fallback={null}>
+            <Canvas
+              key={`history-${history.view.rev}`}
+              boardId={currentId!}
+              snapshot={{ board: history.view.board, layout: history.view.layout, rev: 0 }}
+              theme={theme}
+              readOnly
+              frozen
+            />
+          </Suspense>
+        )}
+        {!inHistory && snapshotForCanvas && snapshotForCanvas.boardId === currentId && (
           <Suspense fallback={null}>
             <Canvas
               key={snapshotForCanvas.boardId}
@@ -147,7 +168,8 @@ function BoardArea({ theme }: { theme: 'light' | 'dark' }) {
             />
           </Suspense>
         )}
-        {reviewMode && current && <ReviewBar />}
+        {reviewMode && current && !inHistory && <ReviewBar />}
+        {inHistory && <HistoryBar />}
       </div>
     </>
   );

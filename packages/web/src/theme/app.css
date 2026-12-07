@@ -1251,3 +1251,22 @@ dialog.settings::backdrop {
   padding: 1px 4px;
   border-radius: 4px;
 }
+.history-bar {
+  width: min(860px, calc(100% - 32px));
+}
+.history-bar .rb-title {
+  flex: none;
+  max-width: 330px;
+}
+.history-bar .rb-meta {
+  gap: 4px;
+}
+.history-slider {
+  flex: 1;
+  min-width: 80px;
+  accent-color: var(--lb-inverse);
+}
+.banner.history {
+  background: var(--lb-surface-3);
+  color: var(--lb-text);
+}

@@ -25,6 +25,10 @@ export interface StoreBackend {
   filePath?(path: string): string;
   /** Create an empty folder (file system only; other backends have no folders). */
   ensureDir?(path: string): Promise<void>;
+  /** Backends that keep every saved version (the account server's database): newest first. */
+  versions?(path: string, limit?: number): Array<{ id: number; at: string }>;
+  /** A document as it was at a version id (the latest save at or before it). */
+  version?(path: string, id: number): string | undefined;
 }
 
 export class FileBackend implements StoreBackend {

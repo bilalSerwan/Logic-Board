@@ -1,7 +1,9 @@
 import { jiraUrl, type BrowserExportFormat } from '@logicboard/core/browser';
 import { useEffect, useRef, useState } from 'react';
 import { unreviewedCount } from '../inspector/review';
+import { useAccount } from '../state/account';
 import { api } from '../state/api';
+import { closeHistory, openHistory, useHistory } from '../state/history';
 import { attempt, relayout, setMyName, setReviewMode, setTheme, showToast, useApp } from '../state/store';
 import { Branch, HalfCircle, Moon, Sun } from './icons';
 
@@ -11,6 +13,9 @@ export function TopBar({ theme }: { theme: 'light' | 'dark' }) {
   const [editing, setEditing] = useState(false);
   const reviewMode = useApp((s) => s.reviewMode);
   const pending = board ? unreviewedCount(board) : 0;
+  // History is kept on the account server (its database keeps every saved version).
+  const hasHistory = useAccount((s) => s.mode === 'accounts');
+  const inHistory = useHistory((s) => !!s.boardId);
 
   const commit = async (value: string) => {
     setEditing(false);
@@ -75,6 +80,16 @@ export function TopBar({ theme }: { theme: 'light' | 'dark' }) {
         >
           <HalfCircle /> Review mode
           {pending > 0 && <span className="count">{pending}</span>}
+        </button>
+      )}
+      {board && hasHistory && (
+        <button
+          className={`btn pill${inHistory ? ' active' : ''}`}
+          aria-pressed={inHistory}
+          title="See the board at any saved version"
+          onClick={() => void (inHistory ? closeHistory() : openHistory())}
+        >
+          History
         </button>
       )}
       {board && <ExportMenu boardId={board.id} />}
