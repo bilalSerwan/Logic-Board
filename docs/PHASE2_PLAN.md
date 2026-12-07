@@ -1,6 +1,6 @@
 # Phase 2 plan — Typed cards + MCP
 
-Status: **approved Dec 6, 2026** (questions 1–2: defaults accepted) · Covers FR-05, FR-06, FR-07, FR-11, FR-12 and FR-13 · Builds on [`PLAN.md`](./PLAN.md), [`DESIGN.md`](./DESIGN.md) and Phase 1
+Status: **done Dec 7, 2026** (approved Dec 6; acceptance run in [`PHASE2_ACCEPTANCE.md`](./PHASE2_ACCEPTANCE.md)) (questions 1–2: defaults accepted) · Covers FR-05, FR-06, FR-07, FR-11, FR-12 and FR-13 · Builds on [`PLAN.md`](./PLAN.md), [`DESIGN.md`](./DESIGN.md) and Phase 1
 
 **Done when** (from BUILD_PROMPT §10):
 

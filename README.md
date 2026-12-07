@@ -1,10 +1,12 @@
 # LogicBoard
 
-A local-first whiteboard with **one board per feature**. AI coding agents (Claude Code, Codex CLI, Gemini CLI, Cursor, Kimi) will read and update the board through MCP, so you review a feature as a picture instead of long terminal output.
+A local-first whiteboard with **one board per feature**. AI coding agents (Claude Code, Codex CLI, Gemini CLI, Cursor, Kimi) read and update the board through MCP, so you review a feature as a picture instead of long terminal output.
 
-> Status: **Phase 1** (boards + canvas). Typed cards and MCP tools come in Phase 2, review mode and export in Phase 3. See [`docs/`](docs/).
+> Status: **Phase 2** (typed cards, inspector, MCP). Review mode and PNG/SVG export come in Phase 3. See [`docs/`](docs/).
 
-![Demo board](docs/design/phase1-demo.png)
+![Demo board](docs/design/phase2-demo.png)
+
+Cards are API contracts, screens, business rules, functions, state stores, decisions and notes, laid out in three lanes (contracts and state → logic → screens) and linked by arrows: _this field is displayed by that label_, _this rule decides that element_. What the agent added or changed carries a NEW / CHANGED badge.
 
 ## Quick start (this monorepo)
 
@@ -25,6 +27,59 @@ node /path/to/logicboard/packages/server/bin/logicboard.js         # starts the 
 
 (Once published, these become `npx logicboard init` and `npx logicboard`.)
 
+## Connect your AI agent (MCP)
+
+LogicBoard is an MCP server with 19 tools (`list_boards`, `get_board`, `upsert_contract`, `upsert_screen`, `upsert_rule`, `link`, `add_note`, `begin_changeset` / `end_changeset`, …). Two ways to connect:
+
+- **stdio** (recommended): `logicboard mcp` runs in your repo, finds `.logicboard/` from the working directory (or `--cwd <dir>`), and starts the board server if it is not running.
+- **HTTP**: `http://127.0.0.1:4317/mcp` while `logicboard` is running (local requests only; the port may differ, it is printed at start).
+
+Below, `npx logicboard mcp` is the published command. Until then, use `node /path/to/logicboard/packages/server/bin/logicboard.js mcp` (run `pnpm build` once).
+
+**Claude Code**
+
+```bash
+claude mcp add logicboard -- npx logicboard mcp
+```
+
+or over HTTP: `claude mcp add --transport http logicboard http://127.0.0.1:4317/mcp`
+
+**Codex CLI**: `~/.codex/config.toml`
+
+```toml
+[mcp_servers.logicboard]
+command = "npx"
+args = ["logicboard", "mcp"]
+```
+
+**Gemini CLI**: `.gemini/settings.json` (or `~/.gemini/settings.json`)
+
+```json
+{ "mcpServers": { "logicboard": { "command": "npx", "args": ["logicboard", "mcp"] } } }
+```
+
+or over HTTP: `{ "mcpServers": { "logicboard": { "httpUrl": "http://127.0.0.1:4317/mcp" } } }`
+
+**Cursor**: `.cursor/mcp.json`
+
+```json
+{ "mcpServers": { "logicboard": { "command": "npx", "args": ["logicboard", "mcp"] } } }
+```
+
+or over HTTP: `{ "mcpServers": { "logicboard": { "url": "http://127.0.0.1:4317/mcp" } } }`
+
+**Teach the agent the workflow.** Copy [`AGENTS.md`](AGENTS.md) into your repo (Codex, Cursor and others read it) and, for Claude Code, the skill: `cp -r skills/logicboard <your repo>/.claude/skills/`. The rules: read the board first, work in a change set, keep cards and links true, ask with notes instead of guessing, and end with "Open LogicBoard → <board> → Review mode".
+
+Then try: _"Create the Visa Auto Renew board with GET /home returning homeTitle and homeSubtitle, a Home screen and the subtitle rule."_ The cards appear live in the open browser, laid out in lanes.
+
+## Using the board
+
+- **Select a card** to edit it in the inspector on the right (`]` hides it): fields, rows, rule targets, links, notes. Edits save on Enter or when you leave the field.
+- **Drag a card** to pin it there; **Re-layout** tidies the rest (shift-click unpins everything too).
+- **`N`** adds a note: assign it to `@ai` for your agent (it reads them with `get_open_notes`) or `@me`.
+- **Double-click a function card** to open its file in VS Code or Cursor (`editor` in `.logicboard/config.json`).
+- **Draw freely** with the Excalidraw tools around the cards; drawings are saved to `layout.json`.
+
 ## What is stored where
 
 ```
@@ -33,6 +88,7 @@ node /path/to/logicboard/packages/server/bin/logicboard.js         # starts the 
   boards/<board>/board.json    # meaning: title, refs, cards, links, notes (source of truth)
   boards/<board>/layout.json   # positions and free Excalidraw drawings
   boards/<board>/assets/       # pasted images
+  boards/<board>/changesets/   # one file per AI change set (what changed, by which agent)
 ```
 
 Files are stable, sorted JSON, so they diff and review well in PRs. Edit them by hand or `git pull`: the open browser updates by itself. `.logicboard/.runtime.json` and `.logicboard/exports/` are local only (gitignored).
@@ -41,13 +97,13 @@ Files are stable, sorted JSON, so they diff and review well in PRs. Edit them by
 
 ```bash
 pnpm check                  # typecheck + lint + unit tests
-pnpm test:e2e               # Playwright smoke test (builds first)
+pnpm test:e2e               # Playwright: boards, MCP → canvas timing, inspector, drag-to-pin (builds first)
 pnpm --filter @logicboard/web dev   # Vite dev server on :5173, proxies to a running `pnpm lb` on :4317
 pnpm seed                   # regenerate the demo and "LogicBoard (self)" boards
 ```
 
-| Package           | What                                                            |
-| ----------------- | --------------------------------------------------------------- |
-| `packages/core`   | Zod schemas, board store (files on disk), stable JSON           |
-| `packages/server` | `logicboard` CLI, Fastify HTTP API, WebSocket hub, file watcher |
-| `packages/web`    | React + Excalidraw app                                          |
+| Package           | What                                                           |
+| ----------------- | -------------------------------------------------------------- |
+| `packages/core`   | Zod schemas, board operations, change sets, auto-layout, store |
+| `packages/server` | `logicboard` CLI, HTTP API, MCP tools, WebSocket hub, watcher  |
+| `packages/web`    | React + Excalidraw app: typed cards, inspector                 |

@@ -210,7 +210,7 @@ function laneOrder(
     const x2 = LANE_X[2];
     const at = (x: number) => y0 + ((y2 - y0) * (x - x0)) / (x2 - x0);
     const ys = [at(bandL), at(bandR)];
-    return [{ top: Math.min(...ys) - 12, bottom: Math.max(...ys) + 12 }];
+    return [{ top: Math.min(...ys) - 28, bottom: Math.max(...ys) + 28 }];
   });
   if (spans.length) {
     let cursor = 0;
