@@ -2,16 +2,19 @@ import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import fastifyStatic from '@fastify/static';
 import fastifyWebsocket from '@fastify/websocket';
-import { LogicBoardError, type BoardStore, type BrowserExportFormat } from '@logicboard/core';
+import { LogicBoardError, type BoardStore } from '@logicboard/core';
 import Fastify, { type FastifyInstance } from 'fastify';
+import { registerAccounts, type HostedOptions } from './accounts/http.js';
 import { registerAuth } from './auth.js';
-import { CodeIndex } from './code.js';
 import { registerRoutes } from './http/routes.js';
 import { registerMcp } from './mcp/http.js';
-import { Hub } from './ws/hub.js';
+import { makeWorkspace, workspaceOf, type Workspace } from './workspace.js';
 
 export interface AppOptions {
-  store: BoardStore;
+  /** Local mode: the repo's boards. Give this or `hosted`. */
+  store?: BoardStore;
+  /** Account server: people sign in and each team has its own boards in the database. */
+  hosted?: HostedOptions;
   /** Folder with the built web app (index.html). Omit to serve the API only. */
   webDir?: string | undefined;
   logger?: boolean;
@@ -30,17 +33,51 @@ const STATUS_BY_CODE: Record<string, number> = {
   CONFLICT: 409,
   IO: 500,
   UNAVAILABLE: 503,
+  UNAUTHORIZED: 401,
+  FORBIDDEN: 403,
+  RATE_LIMITED: 429,
 };
 
-export async function buildApp(
-  opts: AppOptions,
-): Promise<{ app: FastifyInstance; hub: Hub; mcp: ReturnType<typeof registerMcp>; code: CodeIndex }> {
+export async function buildApp(opts: AppOptions): Promise<{
+  app: FastifyInstance;
+  /** Local mode: the repo's workspace. */
+  local?: Workspace;
+  mcp: ReturnType<typeof registerMcp>;
+  closeAll: () => void;
+}> {
   // forceCloseConnections: on shutdown, close idle keep-alive connections instead of waiting for them.
-  const app = Fastify({ logger: opts.logger ?? false, bodyLimit: 1024 * 1024, forceCloseConnections: true });
-  registerAuth(app, opts.token);
-  const code = new CodeIndex(opts.store, { watch: opts.watchCode ?? true });
-  const hub = new Hub(opts.store, code);
-  void code.start();
+  const app = Fastify({
+    logger: opts.logger ?? false,
+    bodyLimit: 1024 * 1024,
+    forceCloseConnections: true,
+    // The account server runs behind an HTTPS proxy: trust its X-Forwarded-* headers.
+    trustProxy: !!opts.hosted,
+  });
+
+  let local: Workspace | undefined;
+  let closeWorkspaces: () => Promise<void>;
+  let closeAll: () => void;
+  if (opts.hosted) {
+    const hosted = registerAccounts(app, { ...opts.hosted, ...(opts.url ? { url: opts.url } : {}) });
+    closeWorkspaces = hosted.close;
+    closeAll = hosted.closeAll;
+  } else {
+    if (!opts.store) throw new Error('buildApp needs a store (local mode) or hosted options.');
+    registerAuth(app, opts.token);
+    const ws = makeWorkspace('local', opts.store, {
+      code: { watch: opts.watchCode ?? true },
+      ...(opts.url ? { url: opts.url } : {}),
+      ...(opts.onWorkspaceCreated ? { onWorkspaceCreated: opts.onWorkspaceCreated } : {}),
+    });
+    local = ws;
+    app.addHook('onRequest', async (req) => {
+      req.workspace = ws;
+    });
+    // The web app asks which sign-in, if any, this server has.
+    app.get('/api/auth/state', async () => ({ mode: opts.token ? 'team' : 'local' }));
+    closeWorkspaces = ws.close;
+    closeAll = () => ws.hub.closeAll();
+  }
 
   app.addContentTypeParser(
     /^image\//,
@@ -62,26 +99,33 @@ export async function buildApp(
   });
 
   await app.register(fastifyWebsocket);
-  hub.register(app);
-  const onWorkspaceCreated = opts.onWorkspaceCreated ?? (async () => {});
-  const render = (boardId: string, format: BrowserExportFormat) =>
-    hub.renderExport(boardId, format, opts.url?.());
-  registerRoutes(app, { store: opts.store, onWorkspaceCreated, render });
+  app.get('/ws', { websocket: true }, (socket, req) => {
+    // The auth hook already refused upgrades without access; this is a last guard.
+    if (!req.workspace) return socket.close(1008, 'sign in first');
+    req.workspace.hub.connect(socket);
+  });
+  registerRoutes(app);
   const mcp = registerMcp(
     app,
-    {
-      store: opts.store,
-      onWorkspaceCreated,
-      render,
-      code,
-      ...(opts.url ? { url: opts.url } : {}),
+    (req) => {
+      const ws = workspaceOf(req);
+      return {
+        store: ws.store,
+        render: ws.render,
+        onWorkspaceCreated: ws.onWorkspaceCreated,
+        ...(ws.code ? { code: ws.code } : {}),
+        ...(opts.url ? { url: opts.url } : {}),
+      };
     },
-    // With a team token, remote agents are allowed: the token is the check.
-    { remote: !!opts.token },
+    // With a team token or accounts, remote agents are allowed: the token or session is the check.
+    {
+      remote: !!opts.token || !!opts.hosted,
+      owner: (req) => `${req.user?.id ?? ''}/${req.workspace?.key ?? ''}`,
+    },
   );
   app.addHook('onClose', async () => {
     await mcp.close();
-    await code.close();
+    await closeWorkspaces();
   });
 
   if (opts.webDir && existsSync(join(opts.webDir, 'index.html'))) {
@@ -105,5 +149,5 @@ export async function buildApp(
     });
   }
 
-  return { app, hub, mcp, code };
+  return { app, ...(local ? { local } : {}), mcp, closeAll };
 }

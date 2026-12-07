@@ -13,7 +13,8 @@ import {
 } from '@logicboard/core';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
-import { EXPORT_FORMATS, exportBoard, type Renderer } from '../export.js';
+import { EXPORT_FORMATS, exportBoard } from '../export.js';
+import { workspaceOf } from '../workspace.js';
 
 const CreateBody = z.object({
   title: z.string(),
@@ -39,22 +40,13 @@ function parseBody<T>(schema: z.ZodType<T>, body: unknown): T {
   return result.data;
 }
 
-export interface RouteOptions {
-  store: BoardStore;
-  /** Called after `.logicboard/` is created through the API, so the server can start watching it. */
-  onWorkspaceCreated: () => Promise<void>;
-  /** Draws png / svg / excalidraw exports in an open tab. */
-  render?: Renderer;
-}
-
 const ExportBody = z.object({ format: z.enum(EXPORT_FORMATS) });
 
-export function registerRoutes(
-  app: FastifyInstance,
-  { store, onWorkspaceCreated, render }: RouteOptions,
-): void {
+/** Board routes. Each request works on its own workspace (the repo, or the signed-in team). */
+export function registerRoutes(app: FastifyInstance): void {
   // Markdown spec of a board, for the Export menu (downloads as a file).
   app.get<{ Params: { id: string } }>('/api/boards/:id/export.md', async (req, reply) => {
+    const { store } = workspaceOf(req);
     const { board } = store.get(req.params.id);
     return reply
       .header('content-type', 'text/markdown; charset=utf-8')
@@ -64,34 +56,41 @@ export function registerRoutes(
 
   // The board as a prompt block, for the Export menu's "Copy as prompt".
   app.get<{ Params: { id: string } }>('/api/boards/:id/export.prompt', async (req, reply) => {
+    const { store } = workspaceOf(req);
     const { board } = store.get(req.params.id);
     return reply.header('content-type', 'text/plain; charset=utf-8').send(boardToPrompt(board));
   });
 
   // Write an export to .logicboard/exports/ (used by `logicboard export`).
   app.post<{ Params: { id: string } }>('/api/boards/:id/export', async (req) => {
+    const { store, render } = workspaceOf(req);
     const { format } = parseBody(ExportBody, req.body);
     const r = await exportBoard(store, req.params.id, format, render);
     return { path: r.path, format: r.format, bytes: r.bytes };
   });
 
-  app.get('/api/health', async () => ({ ok: true, version: VERSION, root: store.root }));
-
-  app.get('/api/workspace', async () => ({
-    root: store.root,
-    exists: await store.exists(),
-    config: store.config,
+  app.get('/api/health', async (req) => ({
+    ok: true,
+    version: VERSION,
+    ...(req.workspace ? { root: req.workspace.store.root } : {}),
   }));
 
-  app.post('/api/workspace/init', async () => {
+  app.get('/api/workspace', async (req) => {
+    const { store } = workspaceOf(req);
+    return { root: store.root, exists: await store.exists(), config: store.config };
+  });
+
+  app.post('/api/workspace/init', async (req) => {
+    const { store, onWorkspaceCreated } = workspaceOf(req);
     await store.init();
     await onWorkspaceCreated();
     return { root: store.root, exists: true, config: store.config };
   });
 
-  app.get('/api/boards', async () => store.list());
+  app.get('/api/boards', async (req) => workspaceOf(req).store.list());
 
   app.get<{ Querystring: { q?: string } }>('/api/search', async (req) => {
+    const { store } = workspaceOf(req);
     const ids = store
       .list()
       .filter((b) => !b.error)
@@ -103,6 +102,7 @@ export function registerRoutes(
   });
 
   app.post('/api/boards', async (req, reply) => {
+    const { store } = workspaceOf(req);
     const body = parseBody(CreateBody, req.body);
     if (!(await store.exists())) {
       throw new LogicBoardError(
@@ -119,11 +119,13 @@ export function registerRoutes(
   });
 
   app.get<{ Params: { id: string } }>('/api/boards/:id', async (req): Promise<BoardSnapshot> => {
+    const { store } = workspaceOf(req);
     const { board, layout, rev } = store.get(req.params.id);
     return { board, layout, rev };
   });
 
   app.patch<{ Params: { id: string } }>('/api/boards/:id', async (req) => {
+    const { store } = workspaceOf(req);
     const body = parseBody(PatchBody, req.body);
     const patch: Parameters<BoardStore['updateMeta']>[1] = {};
     if (body.title !== undefined) patch.title = body.title;
@@ -136,6 +138,7 @@ export function registerRoutes(
   app.post<{ Params: { id: string }; Querystring: { fileId?: string } }>(
     '/api/boards/:id/assets',
     async (req, reply) => {
+      const { store } = workspaceOf(req);
       const mimeType = (req.headers['content-type'] ?? '').split(';')[0]?.trim() ?? '';
       if (!(req.body instanceof Buffer)) {
         throw new LogicBoardError(
@@ -149,6 +152,7 @@ export function registerRoutes(
   );
 
   app.get<{ Params: { id: string; name: string } }>('/api/boards/:id/assets/:name', async (req, reply) => {
+    const { store } = workspaceOf(req);
     const bytes = await store.readAsset(req.params.id, req.params.name);
     if (!bytes) throw new LogicBoardError('NOT_FOUND', `Asset "${req.params.name}" not found`);
     return reply

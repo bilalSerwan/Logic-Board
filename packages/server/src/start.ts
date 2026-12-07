@@ -49,7 +49,7 @@ export async function startServer(opts: StartOptions): Promise<RunningServer> {
 
   let info: { url: string; port: number } | undefined;
   let shareUrl: string | undefined;
-  const { app, hub } = await buildApp({
+  const { app, closeAll } = await buildApp({
     store,
     webDir: opts.webDir,
     logger: opts.logger ?? false,
@@ -105,7 +105,7 @@ export async function startServer(opts: StartOptions): Promise<RunningServer> {
     close: async () => {
       if (closed) return;
       closed = true;
-      hub.closeAll();
+      closeAll();
       await watcher?.close();
       await app.close();
       await store.close();

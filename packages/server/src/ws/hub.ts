@@ -9,7 +9,6 @@ import {
   type Peer,
   type ServerMessage,
 } from '@logicboard/core';
-import type { FastifyInstance } from 'fastify';
 import type { WebSocket } from 'ws';
 import { z } from 'zod';
 import type { CodeIndex } from '../code.js';
@@ -125,12 +124,6 @@ export class Hub {
     });
   }
 
-  register(app: FastifyInstance): void {
-    app.get('/ws', { websocket: true }, (socket) => {
-      this.connect(socket);
-    });
-  }
-
   get size(): number {
     return this.clients.size;
   }
@@ -154,7 +147,8 @@ export class Hub {
 
   private nextColor = 0;
 
-  private connect(socket: WebSocket): void {
+  /** A tab opened /ws for this workspace (the app's /ws route picks the hub). */
+  connect(socket: WebSocket): void {
     if (this.closing) {
       socket.terminate();
       return;

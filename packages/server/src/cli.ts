@@ -21,6 +21,10 @@ Usage
                                                       Export a board to .logicboard/exports/ (default md;
                                                       prompt = text to paste into any AI chat;
                                                       png/svg/excalidraw need the board open in a browser)
+  logicboard serve [--data <dir>] [--host <h>] [--port <n>] [--no-open-signup]
+                                                      Account server: people sign up, create teams and
+                                                      invite each other; boards live in <dir>/logicboard.db
+                                                      (default ./logicboard-data; env LOGICBOARD_DATA)
   logicboard --version | --help
 `;
 
@@ -35,6 +39,8 @@ export interface CliArgs {
   format: string | undefined;
   host: string | undefined;
   token: string | undefined;
+  data: string | undefined;
+  openSignup: boolean;
 }
 
 export function parseArgs(argv: string[]): CliArgs {
@@ -49,6 +55,8 @@ export function parseArgs(argv: string[]): CliArgs {
     format: undefined,
     host: undefined,
     token: process.env.LOGICBOARD_TOKEN || undefined,
+    data: process.env.LOGICBOARD_DATA || undefined,
+    openSignup: true,
   };
   const rest = [...argv];
   while (rest.length) {
@@ -59,13 +67,15 @@ export function parseArgs(argv: string[]): CliArgs {
     else if (arg === '--format') args.format = rest.shift();
     else if (arg === '--host') args.host = rest.shift();
     else if (arg === '--token') args.token = rest.shift();
+    else if (arg === '--data') args.data = rest.shift();
+    else if (arg === '--no-open-signup') args.openSignup = false;
     else if (arg === '--help' || arg === '-h') args.help = true;
     else if (arg === '--version' || arg === '-v') args.version = true;
     else if (arg.startsWith('-')) throw new Error(`Unknown option ${arg}\n\n${HELP}`);
     else if (
       args.command === 'start' &&
       args.positional.length === 0 &&
-      ['init', 'mcp', 'export', 'start'].includes(arg)
+      ['init', 'mcp', 'export', 'start', 'serve'].includes(arg)
     )
       args.command = arg;
     else args.positional.push(arg);
@@ -183,6 +193,35 @@ async function start(args: CliArgs): Promise<void> {
   process.once('SIGTERM', () => void stop());
 }
 
+async function serve(args: CliArgs): Promise<void> {
+  const { startHosted } = await import('./serve.js');
+  const webDir = findWebDir();
+  const server = await startHosted({
+    dataDir: args.data ?? resolve(args.cwd, 'logicboard-data'),
+    ...(args.host ? { host: args.host } : {}),
+    ...(args.port ? { port: args.port } : {}),
+    openSignup: args.openSignup,
+    webDir,
+  });
+  console.log(`LogicBoard ${VERSION} account server`);
+  console.log(`  data   ${resolve(args.data ?? resolve(args.cwd, 'logicboard-data'))}`);
+  console.log(`  open   ${server.url}`);
+  console.log(
+    server.accounts.hasUsers
+      ? `  signup ${args.openSignup ? 'open to anyone' : 'by invite link only'}`
+      : '  first  the first account you create becomes the admin',
+  );
+  if (!webDir) console.log('  note   web app not built: run `pnpm build`');
+  console.log('  stop   Ctrl+C');
+  const stop = async () => {
+    setTimeout(() => process.exit(0), 3000).unref();
+    await server.close();
+    process.exit(0);
+  };
+  process.once('SIGINT', () => void stop());
+  process.once('SIGTERM', () => void stop());
+}
+
 /**
  * `logicboard export <board> --format …`. Goes through the running server when there is one (it
  * can ask the open tab to draw PNG / SVG); Markdown also works with no server.
@@ -256,6 +295,8 @@ export async function main(argv = process.argv.slice(2)): Promise<void> {
       await runBridge({ root: findRoot(args.cwd) });
       return;
     }
+    case 'serve':
+      return serve(args);
     case 'export':
       await exportCommand(findRoot(args.cwd), args.positional[0], args.format ?? 'md');
       return;

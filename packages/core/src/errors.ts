@@ -1,7 +1,11 @@
 import type { z } from 'zod';
 
-/** UNAVAILABLE: something needed is not there right now (e.g. no browser tab to draw an export). */
-export type ErrorCode = 'NOT_FOUND' | 'INVALID' | 'CONFLICT' | 'IO' | 'UNAVAILABLE';
+/**
+ * UNAVAILABLE: something needed is not there right now (e.g. no browser tab to draw an export).
+ * UNAUTHORIZED / FORBIDDEN / RATE_LIMITED: the account server (not signed in, not allowed, too many tries).
+ */
+export type ErrorCode =
+  'NOT_FOUND' | 'INVALID' | 'CONFLICT' | 'IO' | 'UNAVAILABLE' | 'UNAUTHORIZED' | 'FORBIDDEN' | 'RATE_LIMITED';
 
 /** An error whose message is written so a person or an AI agent can fix the input. */
 export class LogicBoardError extends Error {
