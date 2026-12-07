@@ -30,11 +30,13 @@ function jsonRpcError(reply: FastifyReply, status: number, message: string) {
 export function registerMcp(
   app: FastifyInstance,
   ctx: McpContext,
+  opts: { remote?: boolean } = {},
 ): { sessions: () => number; close: () => Promise<void> } {
   const sessions = new Map<string, StreamableHTTPServerTransport>();
 
   const handle = async (req: FastifyRequest, reply: FastifyReply) => {
-    if (!isLocal(req)) return jsonRpcError(reply, 403, 'LogicBoard only accepts local connections.');
+    if (!opts.remote && !isLocal(req))
+      return jsonRpcError(reply, 403, 'LogicBoard only accepts local connections.');
     const sessionId = req.headers['mcp-session-id'];
     let transport = typeof sessionId === 'string' ? sessions.get(sessionId) : undefined;
 

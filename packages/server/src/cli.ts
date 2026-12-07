@@ -3,6 +3,7 @@ import { appendFile, readFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { BoardStore, VERSION, WORKSPACE_DIR, slugify } from '@logicboard/core';
+import { authHeaders, isLoopback, newToken } from './auth.js';
 import { EXPORT_FORMATS, exportBoard } from './export.js';
 import { findRunningServer } from './runtime.js';
 import { gettingStartedSketch } from './sketch.js';
@@ -12,6 +13,8 @@ const HELP = `LogicBoard ${VERSION}: one board per feature, drawn and read by yo
 
 Usage
   logicboard [--cwd <dir>] [--port <n>] [--no-open]   Start the board for this repo and open the browser
+  logicboard --host 0.0.0.0 --token <secret|auto>     Team mode: share the board on your network
+                                                      (every request needs the token; env LOGICBOARD_TOKEN)
   logicboard init [--cwd <dir>]                       Create .logicboard/ with a sample board
   logicboard mcp [--cwd <dir>]                        MCP server over stdio for AI agents (starts the board if needed)
   logicboard export <board> [--format md|png|svg|excalidraw] [--cwd <dir>]
@@ -29,6 +32,8 @@ export interface CliArgs {
   help: boolean;
   version: boolean;
   format: string | undefined;
+  host: string | undefined;
+  token: string | undefined;
 }
 
 export function parseArgs(argv: string[]): CliArgs {
@@ -41,6 +46,8 @@ export function parseArgs(argv: string[]): CliArgs {
     help: false,
     version: false,
     format: undefined,
+    host: undefined,
+    token: process.env.LOGICBOARD_TOKEN || undefined,
   };
   const rest = [...argv];
   while (rest.length) {
@@ -49,6 +56,8 @@ export function parseArgs(argv: string[]): CliArgs {
     else if (arg === '--port') args.port = Number(rest.shift());
     else if (arg === '--no-open') args.open = false;
     else if (arg === '--format') args.format = rest.shift();
+    else if (arg === '--host') args.host = rest.shift();
+    else if (arg === '--token') args.token = rest.shift();
     else if (arg === '--help' || arg === '-h') args.help = true;
     else if (arg === '--version' || arg === '-v') args.version = true;
     else if (arg.startsWith('-')) throw new Error(`Unknown option ${arg}\n\n${HELP}`);
@@ -61,6 +70,9 @@ export function parseArgs(argv: string[]): CliArgs {
     else args.positional.push(arg);
   }
   if (args.port !== undefined && !Number.isInteger(args.port)) throw new Error('--port needs a number');
+  if (args.token === 'auto') args.token = newToken();
+  if (args.token !== undefined && args.token.length < 12)
+    throw new Error('--token needs at least 12 characters (or --token auto to generate one).');
   return args;
 }
 
@@ -133,16 +145,32 @@ async function start(args: CliArgs): Promise<void> {
   }
 
   const webDir = findWebDir();
-  const server = await startServer({ root, ...(args.port ? { port: args.port } : {}), webDir });
+  if (args.host && !isLoopback(args.host) && !args.token)
+    throw new Error(
+      `--host ${args.host} shares the board on your network, so it needs a team token: add --token <secret> or --token auto.`,
+    );
+  const server = await startServer({
+    root,
+    ...(args.port ? { port: args.port } : {}),
+    ...(args.host ? { host: args.host } : {}),
+    ...(args.token ? { token: args.token } : {}),
+    webDir,
+  });
   const workspace = await server.store.exists();
   console.log(`LogicBoard ${VERSION}`);
   console.log(
     `  repo   ${root}${workspace ? '' : '  (no .logicboard/ yet: create it from the browser or run `logicboard init`)'}`,
   );
   console.log(`  board  ${server.url}`);
+  if (server.shareUrl) {
+    console.log(`  team   ${server.shareUrl}`);
+    console.log(
+      '         share this link: opening it once logs a browser in. Agents send "Authorization: Bearer <token>".',
+    );
+  }
   if (!webDir) console.log('  note   web app not built: run `pnpm build` (API and WebSocket still work)');
   console.log('  stop   Ctrl+C');
-  await openBrowser(server.url);
+  await openBrowser(server.shareUrl ?? server.url);
 
   const stop = async () => {
     await server.close();
@@ -167,7 +195,8 @@ export async function exportCommand(
     throw new Error(`Unknown format "${format}". Use md, png, svg or excalidraw.`);
   const running = await findRunningServer(root);
   if (running) {
-    const boards = (await (await fetch(`${running.url}/api/boards`)).json()) as Array<{
+    const headers = authHeaders(running.token);
+    const boards = (await (await fetch(`${running.url}/api/boards`, { headers })).json()) as Array<{
       id: string;
       title: string;
     }>;
@@ -175,7 +204,7 @@ export async function exportCommand(
     if (!id) throw new Error(`No board "${board}". Boards: ${boards.map((b) => b.id).join(', ') || 'none'}.`);
     const res = await fetch(`${running.url}/api/boards/${encodeURIComponent(id)}/export`, {
       method: 'POST',
-      headers: { 'content-type': 'application/json' },
+      headers: { ...headers, 'content-type': 'application/json' },
       body: JSON.stringify({ format }),
     });
     const body = (await res.json()) as { path?: string; error?: { message: string } };

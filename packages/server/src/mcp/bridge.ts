@@ -6,6 +6,7 @@ import { existsSync } from 'node:fs';
 import { WORKSPACE_DIR } from '@logicboard/core';
 import { join } from 'node:path';
 import { init } from '../cli.js';
+import { authHeaders } from '../auth.js';
 import { findRunningServer, type RuntimeInfo } from '../runtime.js';
 
 export interface BridgeOptions {
@@ -58,7 +59,9 @@ export async function ensureServer(opts: BridgeOptions): Promise<RuntimeInfo> {
 export async function runBridge(opts: BridgeOptions): Promise<{ close: () => Promise<void>; url: string }> {
   const log = opts.log ?? ((m: string) => process.stderr.write(`[logicboard] ${m}\n`));
   const info = await ensureServer({ ...opts, log });
-  const http = new StreamableHTTPClientTransport(new URL(`${info.url}/mcp`));
+  const http = new StreamableHTTPClientTransport(new URL(`${info.url}/mcp`), {
+    requestInit: { headers: authHeaders(info.token) },
+  });
   const stdio = new StdioServerTransport(
     opts.stdin as ConstructorParameters<typeof StdioServerTransport>[0],
     opts.stdout as ConstructorParameters<typeof StdioServerTransport>[1],

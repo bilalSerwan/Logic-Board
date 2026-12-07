@@ -4,6 +4,7 @@ import fastifyStatic from '@fastify/static';
 import fastifyWebsocket from '@fastify/websocket';
 import { LogicBoardError, type BoardStore, type BrowserExportFormat } from '@logicboard/core';
 import Fastify, { type FastifyInstance } from 'fastify';
+import { registerAuth } from './auth.js';
 import { CodeIndex } from './code.js';
 import { registerRoutes } from './http/routes.js';
 import { registerMcp } from './mcp/http.js';
@@ -19,6 +20,8 @@ export interface AppOptions {
   url?: () => string | undefined;
   /** Watch the folders Function cards point at (default true). Tests turn it off. */
   watchCode?: boolean;
+  /** Team mode: every request needs this token (cookie, Bearer header or ?token=). */
+  token?: string | undefined;
 }
 
 const STATUS_BY_CODE: Record<string, number> = {
@@ -33,6 +36,7 @@ export async function buildApp(
   opts: AppOptions,
 ): Promise<{ app: FastifyInstance; hub: Hub; mcp: ReturnType<typeof registerMcp>; code: CodeIndex }> {
   const app = Fastify({ logger: opts.logger ?? false, bodyLimit: 1024 * 1024 });
+  registerAuth(app, opts.token);
   const code = new CodeIndex(opts.store, { watch: opts.watchCode ?? true });
   const hub = new Hub(opts.store, code);
   void code.start();
@@ -62,13 +66,18 @@ export async function buildApp(
   const render = (boardId: string, format: BrowserExportFormat) =>
     hub.renderExport(boardId, format, opts.url?.());
   registerRoutes(app, { store: opts.store, onWorkspaceCreated, render });
-  const mcp = registerMcp(app, {
-    store: opts.store,
-    onWorkspaceCreated,
-    render,
-    code,
-    ...(opts.url ? { url: opts.url } : {}),
-  });
+  const mcp = registerMcp(
+    app,
+    {
+      store: opts.store,
+      onWorkspaceCreated,
+      render,
+      code,
+      ...(opts.url ? { url: opts.url } : {}),
+    },
+    // With a team token, remote agents are allowed: the token is the check.
+    { remote: !!opts.token },
+  );
   app.addHook('onClose', async () => {
     await mcp.close();
     await code.close();
