@@ -41,6 +41,7 @@ type AnyRow = {
   nullable?: boolean;
   description?: string | undefined;
   status?: Status | undefined;
+  was?: string | undefined;
 };
 
 export function rowsOf(card: Card): AnyRow[] {
@@ -85,6 +86,7 @@ export function rowsOp(card: Card, drafts: RowDraft[]): BoardOpInput | undefined
     }
     if (description && key !== 'keys') row.description = description;
     if (prev?.status) row.status = prev.status;
+    if (prev?.was !== undefined) row.was = prev.was;
     return row;
   });
   const renames = Object.fromEntries(

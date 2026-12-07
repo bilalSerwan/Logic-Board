@@ -31,18 +31,24 @@ export const Field = z.object({
   nullable: z.boolean().default(false),
   description: z.string().max(500).optional(),
   status: Status.optional(),
+  /** The row as it was at the last review ("string", "string?" or a description), while an AI change is unreviewed. */
+  was: z.string().max(300).optional(),
 });
 
 export const ScreenElement = z.object({
   name: SubName,
   description: z.string().max(300).optional(),
   status: Status.optional(),
+  /** The row as it was at the last review ("string", "string?" or a description), while an AI change is unreviewed. */
+  was: z.string().max(300).optional(),
 });
 
 export const StateKey = z.object({
   name: SubName,
   type: z.string().max(120).optional(),
   status: Status.optional(),
+  /** The row as it was at the last review ("string", "string?" or a description), while an AI change is unreviewed. */
+  was: z.string().max(300).optional(),
 });
 
 const base = { id: CardId, status: Status.optional() };
@@ -206,6 +212,8 @@ export const ChangeSet = z.object({
   client: z.string().optional(),
   startedAt: IsoDateTime,
   endedAt: IsoDateTime.optional(),
+  /** Set when the person accepted the change in review mode. */
+  reviewedAt: IsoDateTime.optional(),
   ops: z.array(Op),
 });
 

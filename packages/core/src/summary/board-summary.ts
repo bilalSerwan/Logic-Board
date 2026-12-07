@@ -8,7 +8,10 @@ function line(card: Card): string {
   switch (card.type) {
     case 'contract': {
       const fields = card.fields
-        .map((f) => `${f.name}:${f.type}${f.nullable ? '?' : ''}${badge(f.status)}`)
+        .map(
+          (f) =>
+            `${f.name}:${f.type}${f.nullable ? '?' : ''}${f.was !== undefined ? ` (was ${f.was})` : ''}${badge(f.status)}`,
+        )
         .join(', ');
       return `${card.id} ${card.method} ${card.endpoint}${badge(card.status)} → ${fields || '(no fields)'}`;
     }

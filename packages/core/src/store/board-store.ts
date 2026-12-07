@@ -22,7 +22,7 @@ import {
 } from '../changeset/changeset.js';
 import { BoardOp, type BoardOpInput } from '../ops/inputs.js';
 import { applyOp, validateBoard, type OpResult } from '../ops/ops.js';
-import type { Author, ChangeSet, Op } from '../schema.js';
+import { ChangeSet, type Author, type Op } from '../schema.js';
 import { boardPaths, hashText, readTextIfExists, workspacePaths, writeFileAtomic } from './fs.js';
 import { autoLayout, type AutoLayoutOptions } from '../layout/auto-layout.js';
 import { boardSizes } from '../layout/metrics.js';
@@ -50,10 +50,17 @@ export type StoreEvent =
   | {
       type: 'changeset';
       boardId: string;
-      phase: 'started' | 'ended';
+      phase: 'started' | 'ended' | 'reviewed';
       changeset: ChangeSet;
       summary?: ChangeSetSummary;
     };
+
+/** A change set with what it did, for review mode. */
+export interface ChangeSetEntry {
+  changeset: ChangeSet;
+  summary: ChangeSetSummary;
+  open: boolean;
+}
 
 export interface ApplyResult {
   rev: number;
@@ -119,6 +126,7 @@ export class BoardStore {
   private readonly now: () => Date;
   private readonly autoEndMs: number;
   private readonly open = new Map<string, OpenChangeset>();
+  private readonly savedChangesets = new Map<string, Map<string, ChangeSet>>();
   /** The latest write per file; the next write to that file waits for it. */
   private readonly fileWrites = new Map<string, Promise<void>>();
   private readonly layoutJobs = new Map<string, Promise<void>>();
@@ -405,10 +413,52 @@ export class BoardStore {
   }
 
   private persistChangeset(cs: ChangeSet): void {
+    // Remembered too, so listing does not depend on the write having reached the disk yet.
+    const saved = this.savedChangesets.get(cs.boardId) ?? new Map<string, ChangeSet>();
+    saved.set(cs.id, cs);
+    this.savedChangesets.set(cs.boardId, saved);
     const file = join(boardPaths(this.root, cs.boardId).changesets, `${cs.id}.json`);
     void this.writeTracked(file, toStableJson(cs)).catch((err: unknown) =>
       this.emit({ type: 'error', boardId: cs.boardId, message: `Could not save change set: ${String(err)}` }),
     );
+  }
+
+  /** The board's change sets, newest first: the open one (if any), then those saved on disk. */
+  async listChangesets(boardId: string): Promise<ChangeSetEntry[]> {
+    const { board } = this.get(boardId);
+    const dir = boardPaths(this.root, boardId).changesets;
+    const files = (await readdir(dir).catch(() => [] as string[])).filter((f) => f.endsWith('.json'));
+    const open = this.open.get(boardId)?.cs;
+    const byId = new Map<string, ChangeSet>();
+    for (const f of files) {
+      const text = await readTextIfExists(join(dir, f));
+      if (!text) continue;
+      const r = ChangeSet.safeParse(JSON.parse(text));
+      if (r.success) byId.set(r.data.id, r.data);
+    }
+    for (const [id, cs] of this.savedChangesets.get(boardId) ?? []) byId.set(id, cs);
+    if (open) byId.set(open.id, open);
+    return [...byId.values()]
+      .sort((a, b) => b.startedAt.localeCompare(a.startedAt) || b.id.localeCompare(a.id))
+      .map((cs) => ({ changeset: cs, summary: summarizeChangeset(cs, board), open: cs.id === open?.id }));
+  }
+
+  /**
+   * Review mode's Accept, as the person. With no ids, everything on the board is accepted and
+   * every ended change set is marked reviewed.
+   */
+  async acceptChanges(boardId: string, ids?: string[]): Promise<ApplyResult> {
+    const result = await this.apply(boardId, 'human', [{ op: 'acceptChanges', ...(ids ? { ids } : {}) }]);
+    if (!ids) {
+      const at = this.now().toISOString();
+      for (const { changeset, open } of await this.listChangesets(boardId)) {
+        if (open || changeset.reviewedAt) continue;
+        changeset.reviewedAt = at;
+        this.persistChangeset(changeset);
+        this.emit({ type: 'changeset', boardId, phase: 'reviewed', changeset });
+      }
+    }
+    return result;
   }
 
   /** The Re-layout button: lay out unpinned cards again (or every card with unpinAll). */

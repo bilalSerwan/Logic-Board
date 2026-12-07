@@ -33,7 +33,7 @@ export function boardToMarkdown(board: Board): string {
         out.push('| Field | Type | Nullable | Notes |', '| --- | --- | --- | --- |');
         for (const f of c.fields)
           out.push(
-            `| \`${esc(f.name)}\`${st(f.status)} | \`${esc(f.type)}\` | ${f.nullable ? 'yes' : 'no'} | ${esc(f.description ?? '')} |`,
+            `| \`${esc(f.name)}\`${st(f.status)} | \`${esc(f.type)}\`${f.was !== undefined ? ` (was \`${esc(f.was)}\`)` : ''} | ${f.nullable ? 'yes' : 'no'} | ${esc(f.description ?? '')} |`,
           );
         out.push('');
       }

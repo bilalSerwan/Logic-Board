@@ -146,6 +146,11 @@ export const UpdateNoteInput = z.object({
 
 export const RemoveNoteInput = z.object({ noteId: z.string() });
 
+export const AcceptChangesInput = z.object({
+  /** Card, note or link ids to accept; all of them when left out. */
+  ids: z.array(z.string()).optional(),
+});
+
 // ---- the union ---------------------------------------------------------------------
 
 export const BoardOp = z.discriminatedUnion('op', [
@@ -163,6 +168,7 @@ export const BoardOp = z.discriminatedUnion('op', [
   UpdateCardInput.extend({ op: z.literal('updateCard') }),
   UpdateNoteInput.extend({ op: z.literal('updateNote') }),
   RemoveNoteInput.extend({ op: z.literal('removeNote') }),
+  AcceptChangesInput.extend({ op: z.literal('acceptChanges') }),
 ]);
 
 export type BoardOp = z.infer<typeof BoardOp>;

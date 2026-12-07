@@ -42,7 +42,7 @@ export interface OpResult {
 }
 
 type Mutable<T> = { -readonly [K in keyof T]: T[K] };
-type Row = { name: string; status?: Status | undefined };
+type Row = { name: string; status?: Status | undefined; was?: string | undefined };
 
 const ai = (ctx: OpContext) => ctx.author === 'ai';
 
@@ -61,10 +61,20 @@ function setOptional<T extends object, K extends keyof T>(obj: T, key: K, value:
 }
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
-const withoutStatus = <T extends { status?: Status | undefined }>(item: T) => {
-  const { status: _status, ...rest } = item;
+const withoutStatus = <T extends { status?: Status | undefined; was?: string | undefined }>(item: T) => {
+  const { status: _status, was: _was, ...rest } = item;
   return rest;
 };
+
+/** A row in one short string, for the field diff: "string?" for fields, else type or description. */
+export function rowText(row: {
+  type?: string | undefined;
+  nullable?: boolean;
+  description?: string | undefined;
+}): string {
+  if (row.type !== undefined) return `${row.type}${row.nullable ? '?' : ''}`;
+  return row.description ?? '';
+}
 
 // ---- input parsing -------------------------------------------------------------------
 
@@ -162,6 +172,9 @@ function mergeRows<R extends Row>(
       diff.changed.push({ name: inc.name, was: withoutStatus(cur) });
     } else if (!same(withoutStatus(cur), withoutStatus(next))) {
       markChanged(next, ctx);
+      // Keep what the person last reviewed, for the field diff ("string → number").
+      if (ai(ctx) && cur.status !== 'new' && cur.was === undefined) next.was = rowText(cur as never);
+      if (!ai(ctx)) delete next.was;
       diff.changed.push({ name: inc.name, was: withoutStatus(cur) });
     }
     rows[i] = next;
@@ -651,6 +664,9 @@ export function applyOp(board: Board, op: BoardOp, ctx: OpContext): OpResult {
       };
     }
 
+    case 'acceptChanges':
+      return acceptChanges(board, op.ids);
+
     case 'updateCard': {
       const card = findCard(board, op.cardId);
       const patch = { ...op.patch };
@@ -722,4 +738,64 @@ export function validateBoard(board: Board): string[] {
   for (const n of board.notes)
     if (n.on && !exists(n.on, true)) errors.push(`note ${n.id} is on "${n.on}", which does not exist.`);
   return errors;
+}
+
+const ROW_KEYS = ['fields', 'elements', 'keys'] as const;
+
+/**
+ * Review mode's Accept: the given cards, notes and links (or everything) become plain, reviewed
+ * items. Removed ones are deleted for good, with their links; changed rows forget their `was`.
+ */
+function acceptChanges(board: Board, ids: string[] | undefined): OpResult {
+  const wanted = ids ? new Set(ids.map((i) => i.trim())) : undefined;
+  for (const id of wanted ?? []) {
+    const known =
+      board.cards.some((c) => c.id === id) ||
+      board.notes.some((n) => n.id === id) ||
+      board.links.some((l) => l.id === id);
+    if (!known) throw new LogicBoardError('NOT_FOUND', `Nothing on this board has the id "${id}".`);
+  }
+  const pick = (id: string) => !wanted || wanted.has(id);
+  let count = 0;
+  const removedCards = new Set<string>();
+  const removedRows = new Set<string>();
+  for (const card of board.cards) {
+    if (!pick(card.id)) continue;
+    if (card.status === 'removed') {
+      removedCards.add(card.id);
+      count++;
+      continue;
+    }
+    if (card.status) count++;
+    delete (card as { status?: Status }).status;
+    for (const key of ROW_KEYS) {
+      const rows = (card as unknown as Record<string, Row[] | undefined>)[key];
+      if (!rows) continue;
+      for (const r of rows) if (r.status === 'removed') removedRows.add(`${card.id}.${r.name}`);
+      const kept = rows.filter((r) => r.status !== 'removed');
+      for (const r of kept) {
+        delete r.status;
+        delete r.was;
+      }
+      (card as unknown as Record<string, Row[]>)[key] = kept;
+    }
+  }
+  const gone = (ref: string) => removedRows.has(ref) || [...removedCards].some((id) => touches(ref, id));
+  if (removedCards.size || removedRows.size) {
+    board.cards = board.cards.filter((c) => !removedCards.has(c.id));
+    board.links = board.links.filter((l) => !gone(l.from) && !gone(l.to));
+    for (const n of board.notes) if (n.on && gone(n.on)) delete n.on;
+    for (const c of board.cards) if (c.type === 'rule') c.affects = c.affects.filter((a) => !gone(a));
+  }
+  const settle = <T extends { id: string; status?: Status | undefined }>(items: T[]): T[] =>
+    items.filter((x) => {
+      if (!pick(x.id) || !x.status) return true;
+      count++;
+      if (x.status === 'removed') return false;
+      delete x.status;
+      return true;
+    });
+  board.links = settle(board.links);
+  board.notes = settle(board.notes);
+  return { message: count ? `Accepted ${count} change${count === 1 ? '' : 's'}` : 'Nothing to accept' };
 }
