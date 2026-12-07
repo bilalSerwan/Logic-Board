@@ -1,4 +1,3 @@
-import { existsSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
 import {
   LogicBoardError,
@@ -177,7 +176,7 @@ export class Hub {
       type: 'hello',
       version: VERSION,
       root: this.store.root,
-      workspace: existsSync(this.store.paths.config),
+      workspace: this.store.existsNow,
       editor: this.store.config.editor,
       ...(this.store.config.jiraBaseUrl ? { jiraBaseUrl: this.store.config.jiraBaseUrl } : {}),
     });

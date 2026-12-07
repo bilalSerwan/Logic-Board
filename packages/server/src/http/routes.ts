@@ -1,5 +1,3 @@
-import { createReadStream } from 'node:fs';
-import { stat } from 'node:fs/promises';
 import { extname } from 'node:path';
 import {
   BoardRefs,
@@ -151,13 +149,11 @@ export function registerRoutes(
   );
 
   app.get<{ Params: { id: string; name: string } }>('/api/boards/:id/assets/:name', async (req, reply) => {
-    const file = store.assetPath(req.params.id, req.params.name);
-    if (!file || !(await stat(file).catch(() => undefined))) {
-      throw new LogicBoardError('NOT_FOUND', `Asset "${req.params.name}" not found`);
-    }
+    const bytes = await store.readAsset(req.params.id, req.params.name);
+    if (!bytes) throw new LogicBoardError('NOT_FOUND', `Asset "${req.params.name}" not found`);
     return reply
-      .type(MIME_BY_EXT[extname(file)] ?? 'application/octet-stream')
+      .type(MIME_BY_EXT[extname(req.params.name)] ?? 'application/octet-stream')
       .header('cache-control', 'no-cache')
-      .send(createReadStream(file));
+      .send(Buffer.from(bytes));
   });
 }

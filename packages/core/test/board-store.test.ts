@@ -193,8 +193,8 @@ describe('board store', () => {
     await expect(store.saveAsset('pics', 'x', 'application/pdf', new Uint8Array())).rejects.toThrow(
       /Unsupported image type/,
     );
-    expect(store.assetPath('pics', '../board.json')).toBeUndefined();
-    expect(store.assetPath('pics', 'abc123.png')).toBe(join(boardPaths(root, 'pics').assets, 'abc123.png'));
+    expect(await store.readAsset('pics', '../board.json')).toBeUndefined();
+    expect(Buffer.from((await store.readAsset('pics', 'abc123.png'))!)).toEqual(Buffer.from([1, 2, 3]));
   });
 
   test('writes are atomic: no temp files are left behind', async () => {

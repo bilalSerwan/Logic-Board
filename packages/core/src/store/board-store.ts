@@ -1,5 +1,4 @@
-import { mkdir, readdir, stat } from 'node:fs/promises';
-import { join, relative, sep } from 'node:path';
+import { relative, sep } from 'node:path';
 import type { z } from 'zod';
 import { LogicBoardError, formatZodError } from '../errors.js';
 import { uniqueSlug } from '../ids.js';
@@ -25,7 +24,8 @@ import { applyOp, validateBoard, type OpResult } from '../ops/ops.js';
 import { rejectPlan } from '../ops/reject.js';
 import { splitRef } from '../refs.js';
 import { ChangeSet, type Author, type Op } from '../schema.js';
-import { boardPaths, hashText, readTextIfExists, workspacePaths, writeFileAtomic } from './fs.js';
+import { hashText, workspacePaths } from './fs.js';
+import { FileBackend, type StoreBackend } from './backend.js';
 import { autoLayout, type AutoLayoutOptions } from '../layout/auto-layout.js';
 import { boardSizes } from '../layout/metrics.js';
 
@@ -89,6 +89,8 @@ export interface StoreOptions {
   autoEndMs?: number;
   /** Lay out cards automatically after structural changes. Default true. */
   autoLayout?: boolean;
+  /** Where documents are stored. Default: the `.logicboard/` folder under root. */
+  backend?: StoreBackend;
 }
 
 export interface MetaPatch {
@@ -134,8 +136,12 @@ export class BoardStore {
   private readonly layoutJobs = new Map<string, Promise<void>>();
   private readonly autoLayout: boolean;
 
+  /** Where the documents live: the repo's .logicboard/ folder, or a team in the server database. */
+  readonly backend: StoreBackend;
+
   private constructor(root: string, opts: StoreOptions) {
     this.root = root;
+    this.backend = opts.backend ?? new FileBackend(root);
     this.debounceMs = opts.debounceMs ?? 200;
     this.now = opts.now ?? (() => new Date());
     this.autoEndMs = opts.autoEndMs ?? 5 * 60_000;
@@ -154,30 +160,34 @@ export class BoardStore {
     return workspacePaths(this.root);
   }
 
+  /** True once config.json exists; cached after the first check (it is never deleted by us). */
+  private known = false;
+
   async exists(): Promise<boolean> {
-    return (await readTextIfExists(this.paths.config)) !== undefined;
+    if (!this.known) this.known = (await this.backend.readText('config.json')) !== undefined;
+    return this.known;
+  }
+
+  /** Whether the workspace existed at the last check (sync, for the WebSocket hello). */
+  get existsNow(): boolean {
+    return this.known;
   }
 
   async init(): Promise<void> {
-    await mkdir(this.paths.boards, { recursive: true });
+    await this.backend.ensureDir?.('boards'); // the file watcher needs the folder to exist
     if (!(await this.exists())) {
-      await this.writeTracked(this.paths.config, toStableJson(this.config));
+      await this.writeTracked('config.json', toStableJson(this.config));
+      this.known = true;
     }
   }
 
   async load(): Promise<void> {
-    const configText = await readTextIfExists(this.paths.config);
+    const configText = await this.backend.readText('config.json');
     if (configText !== undefined) {
+      this.known = true;
       this.config = parseJson(WorkspaceConfig, configText, 'config.json');
     }
-    let names: string[] = [];
-    try {
-      names = (await readdir(this.paths.boards, { withFileTypes: true }))
-        .filter((d) => d.isDirectory())
-        .map((d) => d.name);
-    } catch (err) {
-      if ((err as NodeJS.ErrnoException).code !== 'ENOENT') throw err;
-    }
+    const names = await this.backend.list('boards', 'dirs');
     for (const id of names) await this.loadBoard(id, 'load');
   }
 
@@ -424,21 +434,25 @@ export class BoardStore {
     const saved = this.savedChangesets.get(cs.boardId) ?? new Map<string, ChangeSet>();
     saved.set(cs.id, cs);
     this.savedChangesets.set(cs.boardId, saved);
-    const file = join(boardPaths(this.root, cs.boardId).changesets, `${cs.id}.json`);
-    void this.writeTracked(file, toStableJson(cs)).catch((err: unknown) =>
-      this.emit({ type: 'error', boardId: cs.boardId, message: `Could not save change set: ${String(err)}` }),
+    void this.writeTracked(`boards/${cs.boardId}/changesets/${cs.id}.json`, toStableJson(cs)).catch(
+      (err: unknown) =>
+        this.emit({
+          type: 'error',
+          boardId: cs.boardId,
+          message: `Could not save change set: ${String(err)}`,
+        }),
     );
   }
 
   /** The board's change sets, newest first: the open one (if any), then those saved on disk. */
   async listChangesets(boardId: string): Promise<ChangeSetEntry[]> {
     const { board } = this.get(boardId);
-    const dir = boardPaths(this.root, boardId).changesets;
-    const files = (await readdir(dir).catch(() => [] as string[])).filter((f) => f.endsWith('.json'));
+    const dir = `boards/${boardId}/changesets`;
+    const files = (await this.backend.list(dir, 'files')).filter((f) => f.endsWith('.json'));
     const open = this.open.get(boardId)?.cs;
     const byId = new Map<string, ChangeSet>();
     for (const f of files) {
-      const text = await readTextIfExists(join(dir, f));
+      const text = await this.backend.readText(`${dir}/${f}`);
       if (!text) continue;
       const r = ChangeSet.safeParse(JSON.parse(text));
       if (r.success) byId.set(r.data.id, r.data);
@@ -585,14 +599,14 @@ export class BoardStore {
     const safeId = fileId.replace(/[^A-Za-z0-9_-]/g, '').slice(0, 64);
     if (!safeId) throw new LogicBoardError('INVALID', 'fileId must contain letters or digits');
     const name = `${safeId}.${ext}`;
-    await writeFileAtomic(join(boardPaths(this.root, id).assets, name), bytes);
+    await this.backend.write(`boards/${id}/assets/${name}`, bytes);
     return { mimeType, path: `assets/${name}` };
   }
 
-  /** Absolute path of an asset, or undefined when the name is unsafe. */
-  assetPath(id: string, name: string): string | undefined {
+  /** An image from the board's assets, or undefined when the name is unsafe or unknown. */
+  async readAsset(id: string, name: string): Promise<Uint8Array | undefined> {
     if (!/^[A-Za-z0-9_-]+\.[a-z0-9]+$/.test(name) || !this.entries.has(id)) return undefined;
-    return join(boardPaths(this.root, id).assets, name);
+    return this.backend.readBytes(`boards/${id}/assets/${name}`);
   }
 
   // ---- disk → memory ---------------------------------------------------------
@@ -602,6 +616,7 @@ export class BoardStore {
    * reloads the board when board.json or layout.json changed from outside (editor, git pull).
    */
   async handleFileChange(absPath: string): Promise<void> {
+    if (!(this.backend instanceof FileBackend)) return;
     const rel = relative(this.paths.boards, absPath);
     if (rel.startsWith('..')) return;
     const parts = rel.split(sep);
@@ -610,14 +625,15 @@ export class BoardStore {
     if (parts.length === 1) {
       // The folder itself was added or removed. Content changes arrive as file events.
       const known = this.entries.has(id) || this.errors.has(id);
-      if (known && (await pathExists(absPath))) return;
+      if (known && (await this.backend.exists(`boards/${id}`))) return;
       await this.loadBoard(id, 'disk');
       return;
     }
     const file = parts[1];
     if (parts.length !== 2 || (file !== 'board.json' && file !== 'layout.json')) return;
-    const text = await readTextIfExists(absPath);
-    if (text !== undefined && this.knownHash.get(absPath)?.includes(hashText(text))) return;
+    const doc = `boards/${id}/${file}`;
+    const text = await this.backend.readText(doc);
+    if (text !== undefined && this.knownHash.get(doc)?.includes(hashText(text))) return;
     await this.loadBoard(id, 'disk');
   }
 
@@ -647,13 +663,17 @@ export class BoardStore {
   // ---- internals -------------------------------------------------------------
 
   private async loadBoard(id: string, source: 'load' | 'disk'): Promise<void> {
-    const paths = boardPaths(this.root, id);
-    const boardText = await readTextIfExists(paths.board);
+    const paths = {
+      dir: `boards/${id}`,
+      board: `boards/${id}/board.json`,
+      layout: `boards/${id}/layout.json`,
+    };
+    const boardText = await this.backend.readText(paths.board);
     const hadEntry = this.entries.has(id) || this.errors.has(id);
 
     if (boardText === undefined) {
       // While we create a board its folder exists before board.json does: not a removal.
-      if (source === 'disk' && this.entries.has(id) && (await pathExists(paths.dir))) return;
+      if (source === 'disk' && this.entries.has(id) && (await this.backend.exists(paths.dir))) return;
       // board.json is gone (folder deleted, or branch switched).
       this.entries.delete(id);
       this.errors.delete(id);
@@ -661,7 +681,7 @@ export class BoardStore {
       return;
     }
 
-    const layoutText = await readTextIfExists(paths.layout);
+    const layoutText = await this.backend.readText(paths.layout);
     try {
       const board = parseJson(Board, boardText, `${id}/board.json`);
       if (board.id !== id) {
@@ -727,10 +747,9 @@ export class BoardStore {
     const entry = this.entries.get(id);
     this.dirty.delete(id);
     if (!dirty || !entry) return;
-    const paths = boardPaths(this.root, id);
     const jobs: Promise<void>[] = [];
-    if (dirty.board) jobs.push(this.writeTracked(paths.board, toStableJson(entry.board)));
-    if (dirty.layout) jobs.push(this.writeTracked(paths.layout, toStableJson(entry.layout)));
+    if (dirty.board) jobs.push(this.writeTracked(`boards/${id}/board.json`, toStableJson(entry.board)));
+    if (dirty.layout) jobs.push(this.writeTracked(`boards/${id}/layout.json`, toStableJson(entry.layout)));
     await Promise.all(jobs);
   }
 
@@ -747,7 +766,7 @@ export class BoardStore {
     this.rememberHash(file, text);
     const job = (this.fileWrites.get(file) ?? Promise.resolve())
       .catch(() => undefined)
-      .then(() => writeFileAtomic(file, text));
+      .then(() => this.backend.write(file, text));
     this.fileWrites.set(file, job);
     this.inflight.add(job);
     try {
@@ -777,13 +796,6 @@ function parseValue<T extends z.ZodType>(schema: T, raw: unknown, label: string)
   const result = schema.safeParse(raw);
   if (!result.success) throw new LogicBoardError('INVALID', formatZodError(label, result.error));
   return result.data;
-}
-
-async function pathExists(path: string): Promise<boolean> {
-  return stat(path).then(
-    () => true,
-    () => false,
-  );
 }
 
 /** An update that marks something removed counts as structural (its arrow and box change). */
