@@ -1,8 +1,11 @@
 import { existsSync } from 'node:fs';
+import { randomUUID } from 'node:crypto';
 import {
   LogicBoardError,
   VERSION,
   type BoardStore,
+  type BrowserExportFormat,
+  type ChangeSetInfo,
   type ClientMessage,
   type ServerMessage,
 } from '@logicboard/core';
@@ -36,7 +39,28 @@ const ClientMessageSchema = z.discriminatedUnion('type', [
     pinned: z.boolean(),
   }),
   z.object({ type: z.literal('board:relayout'), boardId: z.string(), unpinAll: z.boolean().optional() }),
+  z.object({
+    type: z.literal('board:accept'),
+    boardId: z.string(),
+    ids: z.array(z.string()).max(500).optional(),
+  }),
+  z.object({
+    type: z.literal('export:result'),
+    requestId: z.string(),
+    ok: z.boolean(),
+    data: z.string().optional(),
+    mimeType: z.string().optional(),
+    error: z.string().optional(),
+  }),
 ]);
+
+/** What a tab drew for an export request. */
+export interface RenderedExport {
+  data: Buffer;
+  mimeType: string;
+}
+
+const EXPORT_TIMEOUT_MS = 20_000;
 
 interface Client {
   socket: WebSocket;
@@ -52,6 +76,10 @@ export class Hub {
   private readonly clients = new Set<Client>();
   /** Set while a client's own message is being applied, so its change is not echoed back. */
   private origin: Client | undefined;
+  private readonly exports = new Map<
+    string,
+    { resolve: (r: RenderedExport) => void; reject: (e: Error) => void; timer: ReturnType<typeof setTimeout> }
+  >();
 
   constructor(private readonly store: BoardStore) {
     store.on((event) => {
@@ -63,7 +91,11 @@ export class Hub {
           code: 'INVALID',
           message: event.message,
         });
-      else if (event.type === 'board') this.sendSnapshot(event.boardId);
+      else if (event.type === 'board') {
+        this.sendSnapshot(event.boardId);
+        // An open change set's summary grows with each write.
+        if (store.openChangeset(event.boardId)) void this.sendChangesets(event.boardId);
+      } else if (event.type === 'changeset') void this.sendChangesets(event.boardId);
     });
   }
 
@@ -78,6 +110,11 @@ export class Hub {
   }
 
   closeAll(): void {
+    for (const p of this.exports.values()) {
+      clearTimeout(p.timer);
+      p.reject(new LogicBoardError('UNAVAILABLE', 'The server is shutting down.'));
+    }
+    this.exports.clear();
     for (const client of this.clients) client.socket.close(1001, 'server shutting down');
   }
 
@@ -117,6 +154,7 @@ export class Hub {
           const { board, layout, rev } = this.store.get(msg.boardId);
           client.boards.add(msg.boardId);
           this.send(client, { type: 'board:snapshot', boardId: msg.boardId, board, layout, rev });
+          void this.sendChangesets(msg.boardId, client);
           break;
         }
         case 'unsubscribe':
@@ -154,8 +192,30 @@ export class Hub {
         case 'board:relayout':
           await this.store.relayout(msg.boardId, msg.unpinAll ? { unpinAll: true } : {});
           break;
+        case 'board:accept':
+          await this.store.acceptChanges(msg.boardId, msg.ids);
+          await this.sendChangesets(msg.boardId);
+          break;
+        case 'export:result': {
+          const pending = this.exports.get(msg.requestId);
+          if (!pending) break;
+          this.exports.delete(msg.requestId);
+          clearTimeout(pending.timer);
+          if (msg.ok && typeof msg.data === 'string') {
+            const binary = msg.mimeType === 'image/png';
+            pending.resolve({
+              data: Buffer.from(msg.data, binary ? 'base64' : 'utf8'),
+              mimeType: msg.mimeType,
+            });
+          } else {
+            const why = msg.ok ? 'empty answer' : msg.error;
+            pending.reject(new LogicBoardError('IO', `The browser could not draw the export: ${why}`));
+          }
+          break;
+        }
       }
     } catch (err) {
+      if (msg.type === 'export:result') return;
       const code = err instanceof LogicBoardError ? err.code : 'IO';
       const requestId = msg.type === 'board:apply' ? { requestId: msg.requestId } : {};
       this.send(client, {
@@ -171,6 +231,56 @@ export class Hub {
         this.send(client, { type: 'board:snapshot', boardId: msg.boardId, board, layout, rev });
       }
     }
+  }
+
+  /**
+   * Ask an open tab to draw a board as PNG, SVG or .excalidraw, exactly as it looks on the canvas.
+   * Prefers a tab showing that board. Fails with UNAVAILABLE when no tab is open.
+   */
+  async renderExport(boardId: string, format: BrowserExportFormat, url?: string): Promise<RenderedExport> {
+    this.store.get(boardId);
+    const clients = [...this.clients].filter((c) => c.socket.readyState === c.socket.OPEN);
+    const client = clients.find((c) => c.boards.has(boardId)) ?? clients[0];
+    if (!client) {
+      throw new LogicBoardError(
+        'UNAVAILABLE',
+        `${format.toUpperCase()} export is drawn by the board in the browser, and no LogicBoard tab is open. ` +
+          `Open ${url ? `${url}/#/b/${boardId}` : 'the board in a browser'} and try again. Markdown export ("md") works without a browser.`,
+      );
+    }
+    const requestId = randomUUID();
+    return new Promise((resolve, reject) => {
+      const timer = setTimeout(() => {
+        this.exports.delete(requestId);
+        reject(
+          new LogicBoardError('UNAVAILABLE', 'The browser tab did not answer the export request in time.'),
+        );
+      }, EXPORT_TIMEOUT_MS);
+      this.exports.set(requestId, { resolve, reject, timer });
+      this.send(client, { type: 'export:request', requestId, boardId, format });
+    });
+  }
+
+  private async sendChangesets(boardId: string, only?: Client): Promise<void> {
+    if (!this.store.has(boardId)) return;
+    let changesets: ChangeSetInfo[];
+    try {
+      changesets = (await this.store.listChangesets(boardId)).map(({ changeset: cs, summary, open }) => ({
+        id: cs.id,
+        title: cs.title,
+        client: cs.client,
+        startedAt: cs.startedAt,
+        endedAt: cs.endedAt,
+        reviewedAt: cs.reviewedAt,
+        open,
+        summary: { counts: summary.counts, touched: summary.touched, text: summary.text },
+      }));
+    } catch {
+      return;
+    }
+    const msg: ServerMessage = { type: 'changesets:list', boardId, changesets };
+    if (only) this.send(only, msg);
+    else this.broadcastBoard(boardId, msg);
   }
 
   private sendSnapshot(boardId: string): void {

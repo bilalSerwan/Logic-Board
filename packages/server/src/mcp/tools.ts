@@ -1,5 +1,3 @@
-import { mkdir, writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
 import {
   AddDecisionInput,
   AddNoteInput,
@@ -16,11 +14,9 @@ import {
   UpsertStateInput,
   VERSION,
   boardSummary,
-  boardToMarkdown,
   cardLabel,
   slugify,
   splitRef,
-  workspacePaths,
   type Board,
   type BoardOpInput,
   type BoardStore,
@@ -30,6 +26,7 @@ import {
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
 import { z } from 'zod';
+import { EXPORT_FORMATS, exportBoard, type Renderer } from '../export.js';
 import { RawElementInput, toExcalidraw } from './raw.js';
 
 export interface McpContext {
@@ -38,6 +35,8 @@ export interface McpContext {
   url?: () => string | undefined;
   /** Called after a tool created the .logicboard/ workspace (starts the file watcher). */
   onWorkspaceCreated?: () => Promise<void>;
+  /** Draws PNG / SVG / .excalidraw in an open browser tab. */
+  render?: Renderer;
 }
 
 export const SERVER_INSTRUCTIONS = `LogicBoard is a whiteboard with one board per feature. The person reviews your work there visually instead of reading long text.
@@ -192,16 +191,22 @@ export function createMcpServer(ctx: McpContext): McpServer {
       format: z
         .enum(['summary', 'json', 'png'])
         .default('summary')
-        .describe('"summary" (default), "json", or "png" (not available yet).'),
+        .describe(
+          '"summary" (default), "json", or "png" (a picture of the board; needs the board open in a browser).',
+        ),
     },
-    ({ boardId, format }) => {
+    async ({ boardId, format }) => {
       const id = resolveBoardId(store, boardId);
       const { board, rev } = store.get(id);
       if (format === 'png') {
-        throw new LogicBoardError(
-          'INVALID',
-          'PNG snapshots arrive in a later version. Use format "summary" (default) or "json".',
-        );
+        const r = await exportBoard(store, id, 'png', ctx.render);
+        return {
+          content: [
+            { type: 'image', data: r.data.toString('base64'), mimeType: 'image/png' },
+            { type: 'text', text: `Board ${id} as drawn in the browser (also saved to ${r.path}).` },
+          ],
+          structuredContent: { boardId: id, rev, path: r.path },
+        };
       }
       if (format === 'json') return text(JSON.stringify(board, null, 2), { board, rev });
       return text(boardSummary(board), {
@@ -436,31 +441,20 @@ export function createMcpServer(ctx: McpContext): McpServer {
   tool(
     'export_board',
     'Export a board',
-    'Use to share a board outside LogicBoard. "md" writes a Markdown spec (good for PR descriptions); "excalidraw" writes the free drawings as an .excalidraw file. "png" and "svg" arrive in a later version. Returns the file path.',
+    'Use to share a board outside LogicBoard. "md" writes a Markdown spec (good for PR descriptions) and works anywhere. "png", "svg" and "excalidraw" (cards and drawings, editable in Excalidraw) are drawn by the board open in the browser, exactly as it looks. Writes to .logicboard/exports/ and returns the file path.',
     {
       boardId: boardIdParam,
-      format: z
-        .enum(['md', 'excalidraw', 'png', 'svg'])
-        .describe('"md" or "excalidraw" ("png"/"svg" later).'),
+      format: z.enum(EXPORT_FORMATS).describe('"md", "png", "svg" or "excalidraw".'),
     },
     async ({ boardId, format }) => {
       const id = resolveBoardId(store, boardId);
-      if (format === 'png' || format === 'svg') {
-        throw new LogicBoardError(
-          'INVALID',
-          `${format.toUpperCase()} export arrives in a later version. Use "md" or "excalidraw".`,
-        );
-      }
-      const { board, layout } = store.get(id);
-      const dir = join(workspacePaths(store.root).dir, 'exports');
-      await mkdir(dir, { recursive: true });
-      const file = join(dir, `${id}.${format === 'md' ? 'md' : 'excalidraw'}`);
-      const content =
-        format === 'md'
-          ? boardToMarkdown(board)
-          : `${JSON.stringify({ type: 'excalidraw', version: 2, source: 'logicboard', elements: layout.free, appState: {}, files: {} }, null, 2)}\n`;
-      await writeFile(file, content);
-      return text(`Wrote ${file}`, { boardId: id, path: file, format });
+      const r = await exportBoard(store, id, format, ctx.render);
+      return text(`Wrote ${r.path} (${r.bytes} bytes)`, {
+        boardId: id,
+        path: r.path,
+        format,
+        bytes: r.bytes,
+      });
     },
   );
 

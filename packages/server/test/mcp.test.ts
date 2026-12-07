@@ -135,7 +135,8 @@ describe('boards', () => {
     );
     const json = await ok('get_board', { boardId: B, format: 'json' });
     expect(json.data.board.cards).toHaveLength(3);
-    await fails('get_board', { boardId: B, format: 'png' }, /later version/);
+    // Pictures are drawn by an open browser tab; without one there is a clear error.
+    await fails('get_board', { boardId: B, format: 'png' }, /UNAVAILABLE: png export needs/);
     await fails('get_board', { boardId: 'nope' }, /Board "nope" not found. Boards: visa-card-auto-renew/);
   });
 });
@@ -306,17 +307,13 @@ describe('draw_raw and export', () => {
     await fails('draw_raw', { boardId: B, elements: [{ type: 'star', x: 0, y: 0 }] }, /type/);
   });
 
-  test('export_board md and excalidraw; png/svg later', async () => {
+  test('export_board md works anywhere; drawn formats need a tab', async () => {
     await visa();
     const md = await ok('export_board', { boardId: B, format: 'md' });
     expect(md.data.path).toBe(join(root, '.logicboard', 'exports', `${B}.md`));
     expect(await readFile(md.data.path, 'utf8')).toMatch(/^# Visa Card Auto Renew/);
-    const ex = await ok('export_board', { boardId: B, format: 'excalidraw' });
-    expect(JSON.parse(await readFile(ex.data.path, 'utf8'))).toMatchObject({
-      type: 'excalidraw',
-      source: 'logicboard',
-    });
-    await fails('export_board', { boardId: B, format: 'svg' }, /later version/);
+    await fails('export_board', { boardId: B, format: 'svg' }, /UNAVAILABLE/);
+    await fails('export_board', { boardId: B, format: 'pdf' }, /format/);
   });
 });
 

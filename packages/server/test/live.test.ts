@@ -239,3 +239,76 @@ describe('typed edits over websocket', () => {
     expect(await a.waitFor('hello')).toMatchObject({ editor: 'vscode' });
   });
 });
+
+describe('review mode over websocket', () => {
+  async function aiChange() {
+    const { changeset } = server.store.beginChangeset('live', 'Add home', 'claude-code');
+    await server.store.apply('live', 'ai', [
+      { op: 'upsertContract', method: 'GET', endpoint: '/home', fields: ['title: string'] },
+    ]);
+    server.store.endChangeset(changeset.id);
+  }
+
+  test('change sets reach the tab; Accept all clears badges and marks them reviewed', async () => {
+    const a = await connect();
+    a.send({ type: 'subscribe', boardId: 'live' });
+    expect((await a.waitFor('changesets:list')).changesets).toEqual([]);
+    await aiChange();
+    const list = await a.waitFor('changesets:list', (m) => m.changesets.some((c) => c.endedAt));
+    expect(list.changesets[0]).toMatchObject({
+      title: 'Add home',
+      client: 'claude-code',
+      open: false,
+      summary: { counts: { new: 1, changed: 0, removed: 0 } },
+    });
+    const from = a.messages.length;
+    a.send({ type: 'board:accept', boardId: 'live' });
+    const snap = await a.waitFor('board:snapshot', (m) => !m.board.cards[0]?.status, { from });
+    expect(snap.board.cards[0]).not.toHaveProperty('status');
+    const after = await a.waitFor('changesets:list', (m) => !!m.changesets[0]?.reviewedAt, { from });
+    expect(after.changesets[0]!.reviewedAt).toBeDefined();
+  });
+});
+
+describe('exports drawn by the tab', () => {
+  test('the server asks an open tab and writes the file it returns', async () => {
+    const tab = await connect();
+    tab.send({ type: 'subscribe', boardId: 'live' });
+    await tab.waitFor('board:snapshot');
+    const pending = fetch(`${server.url}/api/boards/live/export`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ format: 'png' }),
+    });
+    const req = await tab.waitFor('export:request');
+    expect(req).toMatchObject({ boardId: 'live', format: 'png' });
+    const png = Buffer.from([0x89, 0x50, 0x4e, 0x47]);
+    tab.send({
+      type: 'export:result',
+      requestId: req.requestId,
+      ok: true,
+      data: png.toString('base64'),
+      mimeType: 'image/png',
+    });
+    const res = await pending;
+    const body = (await res.json()) as { path: string; bytes: number };
+    expect(res.status).toBe(200);
+    expect(body.bytes).toBe(4);
+    expect(await readFile(body.path)).toEqual(png);
+  });
+
+  test('without a tab: a clear error; Markdown still works', async () => {
+    const res = await fetch(`${server.url}/api/boards/live/export`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ format: 'svg' }),
+    });
+    expect(res.status).toBe(503);
+    expect(((await res.json()) as { error: { message: string } }).error.message).toMatch(
+      /no LogicBoard tab is open/,
+    );
+    const md = await fetch(`${server.url}/api/boards/live/export.md`);
+    expect(md.headers.get('content-disposition')).toContain('live.md');
+    expect(await md.text()).toMatch(/^# Live/);
+  });
+});

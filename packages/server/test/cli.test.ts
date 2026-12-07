@@ -2,7 +2,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { BoardStore, Layout } from '@logicboard/core';
 import { afterEach, beforeEach, describe, expect, test } from 'vitest';
-import { findRoot, init, parseArgs } from '../src/cli.js';
+import { exportCommand, findRoot, init, parseArgs } from '../src/cli.js';
 import { gettingStartedSketch, selfBoardSketch } from '../src/sketch.js';
 import { tempRoot } from './helpers.js';
 
@@ -90,5 +90,26 @@ describe('seeded sketches', () => {
         expect(byId.has(b.id)).toBe(true);
     }
     expect(make()).toEqual(elements);
+  });
+});
+
+describe('logicboard export', () => {
+  test('writes Markdown without a running server; drawn formats explain what they need', async () => {
+    const { root, cleanup } = await tempRoot();
+    try {
+      const store = await BoardStore.open(root, { init: true });
+      await store.create({ title: 'Visa Card Auto Renew' });
+      await store.close();
+      const lines: string[] = [];
+      const path = await exportCommand(root, 'Visa Card Auto Renew', 'md', (l) => lines.push(l));
+      expect(path).toBe(join(root, '.logicboard', 'exports', 'visa-card-auto-renew.md'));
+      expect(await readFile(path, 'utf8')).toMatch(/^# Visa Card Auto Renew/);
+      expect(lines).toEqual([`Wrote ${path}`]);
+      await expect(exportCommand(root, 'visa-card-auto-renew', 'png')).rejects.toThrow(/keep the board open/);
+      await expect(exportCommand(root, 'nope', 'md')).rejects.toThrow(/No board "nope"/);
+      await expect(exportCommand(root, 'x', 'pdf')).rejects.toThrow(/Unknown format/);
+    } finally {
+      await cleanup();
+    }
   });
 });

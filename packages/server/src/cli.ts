@@ -2,7 +2,8 @@ import { existsSync } from 'node:fs';
 import { appendFile, readFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { BoardStore, VERSION, WORKSPACE_DIR } from '@logicboard/core';
+import { BoardStore, VERSION, WORKSPACE_DIR, slugify } from '@logicboard/core';
+import { EXPORT_FORMATS, exportBoard } from './export.js';
 import { findRunningServer } from './runtime.js';
 import { gettingStartedSketch } from './sketch.js';
 import { startServer } from './start.js';
@@ -13,7 +14,9 @@ Usage
   logicboard [--cwd <dir>] [--port <n>] [--no-open]   Start the board for this repo and open the browser
   logicboard init [--cwd <dir>]                       Create .logicboard/ with a sample board
   logicboard mcp [--cwd <dir>]                        MCP server over stdio for AI agents (starts the board if needed)
-  logicboard export <board> --format md|png           Export a board (Phase 3)
+  logicboard export <board> [--format md|png|svg|excalidraw] [--cwd <dir>]
+                                                      Export a board to .logicboard/exports/ (default md;
+                                                      png/svg/excalidraw need the board open in a browser)
   logicboard --version | --help
 `;
 
@@ -25,6 +28,7 @@ export interface CliArgs {
   open: boolean;
   help: boolean;
   version: boolean;
+  format: string | undefined;
 }
 
 export function parseArgs(argv: string[]): CliArgs {
@@ -36,6 +40,7 @@ export function parseArgs(argv: string[]): CliArgs {
     open: !process.env.CI,
     help: false,
     version: false,
+    format: undefined,
   };
   const rest = [...argv];
   while (rest.length) {
@@ -43,6 +48,7 @@ export function parseArgs(argv: string[]): CliArgs {
     if (arg === '--cwd') args.cwd = resolve(rest.shift() ?? '.');
     else if (arg === '--port') args.port = Number(rest.shift());
     else if (arg === '--no-open') args.open = false;
+    else if (arg === '--format') args.format = rest.shift();
     else if (arg === '--help' || arg === '-h') args.help = true;
     else if (arg === '--version' || arg === '-v') args.version = true;
     else if (arg.startsWith('-')) throw new Error(`Unknown option ${arg}\n\n${HELP}`);
@@ -146,6 +152,64 @@ async function start(args: CliArgs): Promise<void> {
   process.once('SIGTERM', () => void stop());
 }
 
+/**
+ * `logicboard export <board> --format …`. Goes through the running server when there is one (it
+ * can ask the open tab to draw PNG / SVG); Markdown also works with no server.
+ */
+export async function exportCommand(
+  root: string,
+  board: string | undefined,
+  format: string,
+  log: (line: string) => void = console.log,
+): Promise<string> {
+  if (!board) throw new Error('Usage: logicboard export <board> [--format md|png|svg|excalidraw]');
+  if (!(EXPORT_FORMATS as readonly string[]).includes(format))
+    throw new Error(`Unknown format "${format}". Use md, png, svg or excalidraw.`);
+  const running = await findRunningServer(root);
+  if (running) {
+    const boards = (await (await fetch(`${running.url}/api/boards`)).json()) as Array<{
+      id: string;
+      title: string;
+    }>;
+    const id = boards.find((b) => b.id === board || b.title === board || b.id === slugify(board))?.id;
+    if (!id) throw new Error(`No board "${board}". Boards: ${boards.map((b) => b.id).join(', ') || 'none'}.`);
+    const res = await fetch(`${running.url}/api/boards/${encodeURIComponent(id)}/export`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ format }),
+    });
+    const body = (await res.json()) as { path?: string; error?: { message: string } };
+    if (!res.ok || !body.path) throw new Error(body.error?.message ?? `Export failed (${res.status}).`);
+    log(`Wrote ${body.path}`);
+    return body.path;
+  }
+  if (format !== 'md') {
+    throw new Error(
+      `${format} export is drawn by the board in your browser. Start LogicBoard (\`logicboard\`), keep the board open, and run this again. Markdown works without it: --format md.`,
+    );
+  }
+  const store = await BoardStore.open(root);
+  try {
+    if (!(await store.exists()))
+      throw new Error(`No .logicboard/ workspace in ${root}. Run \`logicboard init\` first.`);
+    const id = store.list().find((b) => b.id === board || b.title === board || b.id === slugify(board))?.id;
+    if (!id)
+      throw new Error(
+        `No board "${board}". Boards: ${
+          store
+            .list()
+            .map((b) => b.id)
+            .join(', ') || 'none'
+        }.`,
+      );
+    const r = await exportBoard(store, id, 'md');
+    log(`Wrote ${r.path}`);
+    return r.path;
+  } finally {
+    await store.close();
+  }
+}
+
 export async function main(argv = process.argv.slice(2)): Promise<void> {
   const args = parseArgs(argv);
   if (args.version) return void console.log(VERSION);
@@ -161,8 +225,7 @@ export async function main(argv = process.argv.slice(2)): Promise<void> {
       return;
     }
     case 'export':
-      console.error('logicboard export: export arrives in Phase 3.');
-      process.exitCode = 1;
+      await exportCommand(findRoot(args.cwd), args.positional[0], args.format ?? 'md');
       return;
   }
 }

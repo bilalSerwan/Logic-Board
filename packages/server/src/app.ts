@@ -2,7 +2,7 @@ import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import fastifyStatic from '@fastify/static';
 import fastifyWebsocket from '@fastify/websocket';
-import { LogicBoardError, type BoardStore } from '@logicboard/core';
+import { LogicBoardError, type BoardStore, type BrowserExportFormat } from '@logicboard/core';
 import Fastify, { type FastifyInstance } from 'fastify';
 import { registerRoutes } from './http/routes.js';
 import { registerMcp } from './mcp/http.js';
@@ -18,7 +18,13 @@ export interface AppOptions {
   url?: () => string | undefined;
 }
 
-const STATUS_BY_CODE: Record<string, number> = { NOT_FOUND: 404, INVALID: 400, CONFLICT: 409, IO: 500 };
+const STATUS_BY_CODE: Record<string, number> = {
+  NOT_FOUND: 404,
+  INVALID: 400,
+  CONFLICT: 409,
+  IO: 500,
+  UNAVAILABLE: 503,
+};
 
 export async function buildApp(
   opts: AppOptions,
@@ -48,10 +54,13 @@ export async function buildApp(
   await app.register(fastifyWebsocket);
   hub.register(app);
   const onWorkspaceCreated = opts.onWorkspaceCreated ?? (async () => {});
-  registerRoutes(app, { store: opts.store, onWorkspaceCreated });
+  const render = (boardId: string, format: BrowserExportFormat) =>
+    hub.renderExport(boardId, format, opts.url?.());
+  registerRoutes(app, { store: opts.store, onWorkspaceCreated, render });
   const mcp = registerMcp(app, {
     store: opts.store,
     onWorkspaceCreated,
+    render,
     ...(opts.url ? { url: opts.url } : {}),
   });
   app.addHook('onClose', async () => mcp.close());

@@ -1,9 +1,17 @@
 import { createReadStream } from 'node:fs';
 import { stat } from 'node:fs/promises';
 import { extname } from 'node:path';
-import { BoardRefs, LogicBoardError, VERSION, type BoardStore, type BoardSnapshot } from '@logicboard/core';
+import {
+  BoardRefs,
+  LogicBoardError,
+  VERSION,
+  boardToMarkdown,
+  type BoardStore,
+  type BoardSnapshot,
+} from '@logicboard/core';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
+import { EXPORT_FORMATS, exportBoard, type Renderer } from '../export.js';
 
 const CreateBody = z.object({ title: z.string(), refs: BoardRefs.optional() });
 const PatchBody = z
@@ -29,9 +37,32 @@ export interface RouteOptions {
   store: BoardStore;
   /** Called after `.logicboard/` is created through the API, so the server can start watching it. */
   onWorkspaceCreated: () => Promise<void>;
+  /** Draws png / svg / excalidraw exports in an open tab. */
+  render?: Renderer;
 }
 
-export function registerRoutes(app: FastifyInstance, { store, onWorkspaceCreated }: RouteOptions): void {
+const ExportBody = z.object({ format: z.enum(EXPORT_FORMATS) });
+
+export function registerRoutes(
+  app: FastifyInstance,
+  { store, onWorkspaceCreated, render }: RouteOptions,
+): void {
+  // Markdown spec of a board, for the Export menu (downloads as a file).
+  app.get<{ Params: { id: string } }>('/api/boards/:id/export.md', async (req, reply) => {
+    const { board } = store.get(req.params.id);
+    return reply
+      .header('content-type', 'text/markdown; charset=utf-8')
+      .header('content-disposition', `attachment; filename="${board.id}.md"`)
+      .send(boardToMarkdown(board));
+  });
+
+  // Write an export to .logicboard/exports/ (used by `logicboard export`).
+  app.post<{ Params: { id: string } }>('/api/boards/:id/export', async (req) => {
+    const { format } = parseBody(ExportBody, req.body);
+    const r = await exportBoard(store, req.params.id, format, render);
+    return { path: r.path, format: r.format, bytes: r.bytes };
+  });
+
   app.get('/api/health', async () => ({ ok: true, version: VERSION, root: store.root }));
 
   app.get('/api/workspace', async () => ({

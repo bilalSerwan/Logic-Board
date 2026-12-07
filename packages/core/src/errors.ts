@@ -1,6 +1,7 @@
 import type { z } from 'zod';
 
-export type ErrorCode = 'NOT_FOUND' | 'INVALID' | 'CONFLICT' | 'IO';
+/** UNAVAILABLE: something needed is not there right now (e.g. no browser tab to draw an export). */
+export type ErrorCode = 'NOT_FOUND' | 'INVALID' | 'CONFLICT' | 'IO' | 'UNAVAILABLE';
 
 /** An error whose message is written so a person or an AI agent can fix the input. */
 export class LogicBoardError extends Error {

@@ -1,3 +1,4 @@
+import type { ChangeSetSummary } from './changeset/changeset.js';
 import type { BoardOpInput } from './ops/inputs.js';
 import type { OpResult } from './ops/ops.js';
 import type { AssetFile, Board, BoardRefs, Layout, WorkspaceConfig } from './schema.js';
@@ -34,7 +35,27 @@ export type ClientMessage =
   /** A card or note was dragged: save where it is, pinned (or unpin it). */
   | { type: 'layout:set-position'; boardId: string; itemId: string; x: number; y: number; pinned: boolean }
   /** The Re-layout button; unpinAll also moves pinned cards. */
-  | { type: 'board:relayout'; boardId: string; unpinAll?: boolean };
+  | { type: 'board:relayout'; boardId: string; unpinAll?: boolean }
+  /** Review mode's Accept: the given items, or everything (which also marks change sets reviewed). */
+  | { type: 'board:accept'; boardId: string; ids?: string[] }
+  /** The tab's answer to export:request: base64 for png, text for svg and excalidraw. */
+  | { type: 'export:result'; requestId: string; ok: true; data: string; mimeType: string }
+  | { type: 'export:result'; requestId: string; ok: false; error: string };
+
+/** Formats only a browser can draw (Excalidraw renders in the page). */
+export type BrowserExportFormat = 'png' | 'svg' | 'excalidraw';
+
+/** One change set for review mode (without its raw ops). */
+export interface ChangeSetInfo {
+  id: string;
+  title: string;
+  client?: string | undefined;
+  startedAt: string;
+  endedAt?: string | undefined;
+  reviewedAt?: string | undefined;
+  open: boolean;
+  summary: Pick<ChangeSetSummary, 'counts' | 'touched' | 'text'>;
+}
 
 export type ServerMessage =
   | { type: 'hello'; version: string; root: string; workspace: boolean; editor: WorkspaceConfig['editor'] }
@@ -42,7 +63,11 @@ export type ServerMessage =
   | ({ type: 'board:snapshot'; boardId: string } & BoardSnapshot)
   | { type: 'layout:ack'; boardId: string; rev: number }
   | { type: 'board:applied'; boardId: string; requestId: string; rev: number; results: OpResult[] }
-  | { type: 'error'; boardId?: string; requestId?: string; code: string; message: string };
+  | { type: 'error'; boardId?: string; requestId?: string; code: string; message: string }
+  /** The board's change sets, newest first. Sent on subscribe and whenever they change. */
+  | { type: 'changesets:list'; boardId: string; changesets: ChangeSetInfo[] }
+  /** Draw this board in the page and answer with export:result (used by MCP and the CLI). */
+  | { type: 'export:request'; requestId: string; boardId: string; format: BrowserExportFormat };
 
 // ---- REST bodies --------------------------------------------------------------
 
