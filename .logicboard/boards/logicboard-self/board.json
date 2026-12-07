@@ -64,6 +64,7 @@
     },
     {
       "id": "c3",
+      "status": "changed",
       "type": "contract",
       "method": "GET",
       "endpoint": "/ws",
@@ -82,6 +83,24 @@
           "name": "setPosition",
           "type": "Position",
           "nullable": false
+        },
+        {
+          "name": "changesets",
+          "type": "ChangeSetInfo[]",
+          "nullable": false,
+          "status": "new"
+        },
+        {
+          "name": "accept",
+          "type": "ids",
+          "nullable": true,
+          "status": "new"
+        },
+        {
+          "name": "exportRequest",
+          "type": "png | svg | excalidraw",
+          "nullable": false,
+          "status": "new"
         }
       ],
       "description": "WebSocket: live snapshots out, inspector edits and drags in."
@@ -174,6 +193,7 @@
     },
     {
       "id": "s1",
+      "status": "changed",
       "type": "screen",
       "name": "Board",
       "elements": [
@@ -194,6 +214,14 @@
         },
         {
           "name": "reviewModeButton"
+        },
+        {
+          "name": "reviewBar",
+          "status": "new"
+        },
+        {
+          "name": "exportMenu",
+          "status": "new"
         }
       ]
     },
@@ -226,6 +254,43 @@
       "type": "decision",
       "text": "Layout runs on the server only",
       "reason": "elkjs stays out of the browser bundle; agents and the browser get positions in the same snapshot.",
+      "date": "2026-12-06",
+      "by": "ai"
+    },
+    {
+      "id": "f7",
+      "status": "new",
+      "type": "function",
+      "name": "ReviewBar",
+      "file": "packages/web/src/panels/ReviewBar.tsx",
+      "symbol": "ReviewBar",
+      "description": "Latest unreviewed change set, ‹ › through touched cards, Accept all."
+    },
+    {
+      "id": "f8",
+      "status": "new",
+      "type": "function",
+      "name": "renderBoardFile",
+      "file": "packages/web/src/canvas/exporter.ts",
+      "symbol": "renderBoardFile",
+      "description": "PNG / SVG / .excalidraw with Excalidraw's own exporters; answers export:request."
+    },
+    {
+      "id": "r3",
+      "status": "new",
+      "type": "rule",
+      "text": "PNG and SVG exports need an open board tab; Markdown works anywhere",
+      "condition": "format !== 'md' && !tabOpen → UNAVAILABLE (503)",
+      "affects": [
+        "s1.exportMenu"
+      ]
+    },
+    {
+      "id": "d3",
+      "status": "new",
+      "type": "decision",
+      "text": "The browser draws exports, not the server",
+      "reason": "One renderer, so files match the canvas; no headless browser dependency.",
       "date": "2026-12-06",
       "by": "ai"
     }
@@ -308,6 +373,48 @@
       "from": "f2",
       "to": "st1",
       "type": "uses"
+    },
+    {
+      "id": "l14",
+      "from": "r3",
+      "to": "s1.exportMenu",
+      "type": "decides",
+      "status": "new"
+    },
+    {
+      "id": "l15",
+      "from": "c3.changesets",
+      "to": "s1.reviewBar",
+      "type": "displays",
+      "status": "new"
+    },
+    {
+      "id": "l16",
+      "from": "s1.reviewBar",
+      "to": "f7",
+      "type": "calls",
+      "status": "new"
+    },
+    {
+      "id": "l17",
+      "from": "s1.exportMenu",
+      "to": "f8",
+      "type": "calls",
+      "status": "new"
+    },
+    {
+      "id": "l18",
+      "from": "f7",
+      "to": "st2",
+      "type": "uses",
+      "status": "new"
+    },
+    {
+      "id": "l19",
+      "from": "f8",
+      "to": "c3",
+      "type": "uses",
+      "status": "new"
     }
   ],
   "notes": [
@@ -315,17 +422,19 @@
       "id": "n1",
       "text": "Phase 3 next: review mode (dim unchanged cards, change-set bar), field-level diff, export PNG/SVG/MD.",
       "assignee": "ai",
-      "resolved": false
+      "resolved": true,
+      "answer": "Done in Phase 3. Turn on Review mode to see this change set.",
+      "status": "changed"
     }
   ],
   "seq": {
     "c": 3,
     "st": 2,
-    "f": 6,
+    "f": 8,
     "s": 1,
-    "r": 2,
-    "l": 13,
-    "d": 2,
+    "r": 3,
+    "l": 19,
+    "d": 3,
     "n": 1
   },
   "updatedAt": "2026-12-06T12:00:00.000Z"

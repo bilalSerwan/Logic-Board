@@ -213,6 +213,64 @@ export const selfBoard: SampleBoard = {
       assignee: 'ai',
     },
   ],
+  // Phase 3 as the AI change set it was, so this board opens ready for review mode.
+  change: {
+    title: 'Phase 3: review mode and export',
+    client: 'claude-code',
+    ops: [
+      {
+        op: 'upsertContract',
+        method: 'GET',
+        endpoint: '/ws',
+        fields: [
+          'changesets: ChangeSetInfo[]',
+          'accept: ids?',
+          'exportRequest: png | svg | excalidraw',
+          'setPosition: Position',
+        ],
+        mode: 'merge',
+      },
+      {
+        op: 'upsertScreen',
+        name: 'Board',
+        elements: ['reviewBar', 'exportMenu'],
+      },
+      {
+        op: 'upsertFunction',
+        name: 'ReviewBar',
+        file: 'packages/web/src/panels/ReviewBar.tsx',
+        description: 'Latest unreviewed change set, ‹ › through touched cards, Accept all.',
+      },
+      {
+        op: 'upsertFunction',
+        name: 'renderBoardFile',
+        file: 'packages/web/src/canvas/exporter.ts',
+        description: "PNG / SVG / .excalidraw with Excalidraw's own exporters; answers export:request.",
+      },
+      {
+        op: 'upsertRule',
+        text: 'PNG and SVG exports need an open board tab; Markdown works anywhere',
+        condition: "format !== 'md' && !tabOpen → UNAVAILABLE (503)",
+        affects: ['Board.exportMenu'],
+      },
+      {
+        op: 'addDecision',
+        text: 'The browser draws exports, not the server',
+        reason: 'One renderer, so files match the canvas; no headless browser dependency.',
+        by: 'ai',
+      },
+      { op: 'link', from: 'GET /ws.changesets', to: 'Board.reviewBar', type: 'displays' },
+      { op: 'link', from: 'Board.reviewBar', to: 'ReviewBar', type: 'calls' },
+      { op: 'link', from: 'Board.exportMenu', to: 'renderBoardFile', type: 'calls' },
+      { op: 'link', from: 'ReviewBar', to: 'useApp', type: 'uses' },
+      { op: 'link', from: 'renderBoardFile', to: 'GET /ws', type: 'uses' },
+      {
+        op: 'answerNote',
+        noteId: 'n1',
+        answer: 'Done in Phase 3. Turn on Review mode to see this change set.',
+      },
+    ],
+  },
 };
 
 /** Apply a sample to an existing board: the base as the person, then the AI change set. */

@@ -12,103 +12,131 @@
       "x": 0,
       "y": 258,
       "w": 260,
-      "h": 180,
+      "h": 264,
       "pinned": false
     },
     "st2": {
       "x": 0,
-      "y": 481,
+      "y": 920,
       "w": 260,
       "h": 154,
       "pinned": false
     },
     "c2": {
       "x": 0,
-      "y": 843,
+      "y": 1150,
       "w": 260,
       "h": 180,
       "pinned": false
     },
     "st1": {
       "x": 0,
-      "y": 1063,
+      "y": 1370,
       "w": 260,
       "h": 154,
       "pinned": false
     },
     "f5": {
       "x": 380,
-      "y": 367,
+      "y": 457,
       "w": 260,
       "h": 116,
       "pinned": false
     },
     "r2": {
       "x": 380,
-      "y": 523,
+      "y": 613,
       "w": 260,
       "h": 114,
       "pinned": false
     },
-    "f6": {
+    "f8": {
       "x": 380,
-      "y": 677,
-      "w": 260,
-      "h": 98,
-      "pinned": false
-    },
-    "f3": {
-      "x": 380,
-      "y": 843,
-      "w": 260,
-      "h": 98,
-      "pinned": false
-    },
-    "f2": {
-      "x": 380,
-      "y": 981,
+      "y": 767,
       "w": 260,
       "h": 116,
       "pinned": false
     },
-    "f4": {
+    "r3": {
+      "x": 380,
+      "y": 923,
+      "w": 260,
+      "h": 174,
+      "pinned": false
+    },
+    "f6": {
       "x": 380,
       "y": 1137,
       "w": 260,
       "h": 98,
       "pinned": false
     },
-    "f1": {
+    "f7": {
       "x": 380,
       "y": 1275,
       "w": 260,
       "h": 116,
       "pinned": false
     },
-    "r1": {
+    "f3": {
       "x": 380,
       "y": 1431,
+      "w": 260,
+      "h": 98,
+      "pinned": false
+    },
+    "f2": {
+      "x": 380,
+      "y": 1569,
+      "w": 260,
+      "h": 116,
+      "pinned": false
+    },
+    "f4": {
+      "x": 380,
+      "y": 1725,
+      "w": 260,
+      "h": 98,
+      "pinned": false
+    },
+    "f1": {
+      "x": 380,
+      "y": 1863,
+      "w": 260,
+      "h": 116,
+      "pinned": false
+    },
+    "r1": {
+      "x": 380,
+      "y": 2019,
       "w": 260,
       "h": 154,
       "pinned": false
     },
     "d1": {
       "x": 380,
-      "y": 1625,
+      "y": 2213,
       "w": 260,
       "h": 192,
       "pinned": false
     },
     "d2": {
       "x": 380,
-      "y": 1857,
+      "y": 2445,
       "w": 260,
       "h": 152,
       "pinned": false
     },
+    "d3": {
+      "x": 380,
+      "y": 2637,
+      "w": 260,
+      "h": 172,
+      "pinned": false
+    },
     "s1": {
       "x": 760,
-      "y": 112,
+      "y": 139,
       "w": 200,
       "h": 434,
       "pinned": false
@@ -117,7 +145,7 @@
       "x": 1080,
       "y": 0,
       "w": 200,
-      "h": 148,
+      "h": 210,
       "pinned": false
     }
   },
@@ -200,9 +228,9 @@
       "id": "self-3",
       "type": "rectangle",
       "x": 0,
-      "y": -250,
+      "y": -270,
       "width": 760,
-      "height": 120,
+      "height": 140,
       "angle": 0,
       "strokeColor": "#a89a2e",
       "backgroundColor": "#fff7ae",
@@ -234,10 +262,10 @@
     {
       "id": "self-4",
       "type": "text",
-      "x": 48,
-      "y": -224,
-      "width": 663,
-      "height": 68,
+      "x": 34,
+      "y": -245,
+      "width": 693,
+      "height": 90,
       "angle": 0,
       "strokeColor": "#a89a2e",
       "backgroundColor": "transparent",
@@ -257,8 +285,8 @@
       "updated": 1765047600000,
       "link": null,
       "locked": false,
-      "text": "Phase 1 ✓ boards, free drawing → layout.json, live reload from disk\nPhase 2 ✓ typed cards, links, lanes, inspector, 19 MCP tools\nPhase 3 ☐ change sets in review mode, field diff, export",
-      "originalText": "Phase 1 ✓ boards, free drawing → layout.json, live reload from disk\nPhase 2 ✓ typed cards, links, lanes, inspector, 19 MCP tools\nPhase 3 ☐ change sets in review mode, field diff, export",
+      "text": "Phase 1 ✓ boards, free drawing → layout.json, live reload from disk\nPhase 2 ✓ typed cards, links, lanes, inspector, 19 MCP tools\nPhase 3 ✓ review mode, field diff, export PNG / SVG / .excalidraw / MD\nNext (plans in docs/): Phase 4 code awareness, Phase 5 team mode",
+      "originalText": "Phase 1 ✓ boards, free drawing → layout.json, live reload from disk\nPhase 2 ✓ typed cards, links, lanes, inspector, 19 MCP tools\nPhase 3 ✓ review mode, field diff, export PNG / SVG / .excalidraw / MD\nNext (plans in docs/): Phase 4 code awareness, Phase 5 team mode",
       "fontSize": 18,
       "fontFamily": 5,
       "lineHeight": 1.25,

@@ -221,10 +221,10 @@ export function selfBoardSketch(): FreeElement[] {
   );
   s.box(
     0,
-    -250,
+    -270,
     760,
-    120,
-    'Phase 1 ✓ boards, free drawing → layout.json, live reload from disk\nPhase 2 ✓ typed cards, links, lanes, inspector, 19 MCP tools\nPhase 3 ☐ change sets in review mode, field diff, export',
+    140,
+    'Phase 1 ✓ boards, free drawing → layout.json, live reload from disk\nPhase 2 ✓ typed cards, links, lanes, inspector, 19 MCP tools\nPhase 3 ✓ review mode, field diff, export PNG / SVG / .excalidraw / MD\nNext (plans in docs/): Phase 4 code awareness, Phase 5 team mode',
     { fill: '#fff7ae', stroke: '#a89a2e', fontSize: 18, align: 'left' },
   );
   return s.build();

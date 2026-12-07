@@ -2,9 +2,9 @@
 
 A local-first whiteboard with **one board per feature**. AI coding agents (Claude Code, Codex CLI, Gemini CLI, Cursor, Kimi) read and update the board through MCP, so you review a feature as a picture instead of long terminal output.
 
-> Status: **Phase 2** (typed cards, inspector, MCP). Review mode and PNG/SVG export come in Phase 3. See [`docs/`](docs/).
+> Status: **MVP done (Phases 1–3)**: boards, typed cards, MCP, review mode, export. Phases 4 and 5 are plans ([`docs/PHASE4_PLAN.md`](docs/PHASE4_PLAN.md), [`docs/PHASE5_PLAN.md`](docs/PHASE5_PLAN.md)). Known issues: [`docs/ISSUES.md`](docs/ISSUES.md).
 
-![Demo board](docs/design/phase2-demo.png)
+![Review mode on the demo board](docs/design/phase3-review.png)
 
 Cards are API contracts, screens, business rules, functions, state stores, decisions and notes, laid out in three lanes (contracts and state → logic → screens) and linked by arrows: _this field is displayed by that label_, _this rule decides that element_. What the agent added or changed carries a NEW / CHANGED badge.
 
@@ -79,6 +79,8 @@ Then try: _"Create the Visa Auto Renew board with GET /home returning homeTitle 
 - **`N`** adds a note: assign it to `@ai` for your agent (it reads them with `get_open_notes`) or `@me`.
 - **Double-click a function card** to open its file in VS Code or Cursor (`editor` in `.logicboard/config.json`).
 - **Draw freely** with the Excalidraw tools around the cards; drawings are saved to `layout.json`.
+- **Review mode** (button or `R`) after your agent worked: unchanged cards fade, changed rows show `was → now`, removed ones are struck through. The bar at the bottom shows the change set (title, agent, `+2 new · 1 changed · 0 removed`); ‹ › jumps from change to change. **Accept** one card in the inspector, or **Accept all**.
+- **Export ▾**: PNG, SVG, `.excalidraw` (cards and drawings, opens in Excalidraw) or Markdown. Agents export with the `export_board` tool and can look at the board with `get_board format=png`; PNG and SVG are drawn by the open board tab, so keep it open. From a terminal: `logicboard export <board> --format png`.
 
 ## What is stored where
 
@@ -97,7 +99,7 @@ Files are stable, sorted JSON, so they diff and review well in PRs. Edit them by
 
 ```bash
 pnpm check                  # typecheck + lint + unit tests
-pnpm test:e2e               # Playwright: boards, MCP → canvas timing, inspector, drag-to-pin (builds first)
+pnpm test:e2e               # Playwright: boards, MCP → canvas timing, inspector, drag-to-pin, review, export (builds first)
 pnpm --filter @logicboard/web dev   # Vite dev server on :5173, proxies to a running `pnpm lb` on :4317
 pnpm seed                   # regenerate the demo and "LogicBoard (self)" boards
 ```
@@ -106,4 +108,4 @@ pnpm seed                   # regenerate the demo and "LogicBoard (self)" boards
 | ----------------- | -------------------------------------------------------------- |
 | `packages/core`   | Zod schemas, board operations, change sets, auto-layout, store |
 | `packages/server` | `logicboard` CLI, HTTP API, MCP tools, WebSocket hub, watcher  |
-| `packages/web`    | React + Excalidraw app: typed cards, inspector                 |
+| `packages/web`    | React + Excalidraw app: typed cards, inspector, review, export |

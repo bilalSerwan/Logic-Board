@@ -1,6 +1,6 @@
 # Phase 3 plan: review mode and export
 
-Status: **in progress Dec 7, 2026**. You asked me to continue through the MVP without stopping, so this plan was not sent for an OK first. Covers FR-08 (review mode), FR-09 (field diff) and FR-10 (export).
+Status: **done Dec 7, 2026** (3.3 and 3.4 landed as one commit, `feat(web): review mode and export`). You asked me to continue through the MVP without stopping, so this plan was not sent for an OK first. Covers FR-08 (review mode), FR-09 (field diff) and FR-10 (export).
 
 ## Done when (from BUILD_PROMPT §10)
 
@@ -42,4 +42,6 @@ Change sets and badges already work (Phase 2). What remains:
 ## Decisions taken without asking (listed again in the final report)
 
 - **PNG and SVG come from an open browser tab.** Excalidraw renders only in a browser. Server-side rendering would need a second renderer, or Playwright as a dependency. Without a tab, MCP and the CLI give a clear error telling you to open the board. Markdown works everywhere.
+- **Accept all also ends the open change set**, so the agent's next write is measured against what you just accepted. `end_changeset` on an already-ended set returns its summary instead of an error.
+- **`R` toggles review mode** (replaces Excalidraw's rectangle shortcut; `2` still draws rectangles).
 - **No "reject" yet.** Review mode accepts changes. To reject one, the person edits the card or asks the agent to change it. Reverting a whole change set is logged in ISSUES.md as a follow-up.

@@ -293,14 +293,34 @@ export default function Canvas({ boardId, snapshot, theme, readOnly }: Props) {
     rebuildCards();
   }, [reviewMode, rebuildCards]);
 
-  // ‹ › in the change-set bar: center the selected card, keeping the zoom.
+  // ‹ › in the change-set bar: center the selected card.
   const focusRequest = useApp((s) => s.focusRequest);
   useEffect(() => {
     const excalidraw = apiRef.current;
     const id = useApp.getState().selection;
     if (!focusRequest || !excalidraw || !id) return;
     const els = cards.current.filter((el) => el.groupIds.includes(`lb:${id}`));
-    if (els.length) excalidraw.scrollToContent(els, { animate: true, duration: 300 });
+    if (!els.length) return;
+    const st = excalidraw.getAppState();
+    if (st.zoom.value >= 0.7) {
+      excalidraw.scrollToContent(els, { animate: true, duration: 300 });
+      return;
+    }
+    // Zoomed out over a big board: come in to 80% around the card, zoom and scroll in one update
+    // (scrollToContent would put the old zoom back).
+    const x1 = Math.min(...els.map((e) => e.x));
+    const y1 = Math.min(...els.map((e) => e.y));
+    const x2 = Math.max(...els.map((e) => e.x + e.width));
+    const y2 = Math.max(...els.map((e) => e.y + e.height));
+    const z = 0.8;
+    excalidraw.updateScene({
+      appState: {
+        zoom: { value: z as never },
+        scrollX: st.width / (2 * z) - (x1 + x2) / 2,
+        scrollY: st.height / (2 * z) - (y1 + y2) / 2,
+      },
+      captureUpdate: CaptureUpdateAction.NEVER,
+    });
   }, [focusRequest]);
 
   // Card text is measured when the elements are built. Excalidraw loads its fonts lazily, so
