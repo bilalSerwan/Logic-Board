@@ -114,11 +114,26 @@ describe('tool list', () => {
 describe('boards', () => {
   test('create_board makes the workspace and is idempotent by name', async () => {
     const a = await ok('create_board', { title: 'Visa Card Auto Renew' });
-    expect(a.data).toEqual({ boardId: B, created: true });
+    expect(a.data).toEqual({ boardId: B, created: true, template: 'blank' });
     expect(await store.exists()).toBe(true);
     const b = await ok('create_board', { title: 'visa card auto renew' });
     expect(b.data).toEqual({ boardId: B, created: false });
     await fails('create_board', { title: '' }, /title/);
+  });
+
+  test('create_board from each template gives valid placeholder cards and open notes', async () => {
+    for (const template of ['api-screen', 'bug', 'refactor'] as const) {
+      const res = await ok('create_board', { title: `T ${template}`, template });
+      expect(res.text).toMatch(new RegExp(`"${template}" template`));
+      const { board } = store.get(res.data.boardId);
+      expect(board.cards.length).toBeGreaterThan(0);
+      expect(board.notes.filter((n) => !n.resolved).length).toBeGreaterThan(0);
+      // Applied as the person: nothing waits for review.
+      expect(board.cards.every((c) => !c.status)).toBe(true);
+    }
+    const api = store.get('t-api-screen').board;
+    expect(api.links.map((l) => l.type)).toEqual(['displays', 'displays', 'decides']);
+    await fails('create_board', { title: 'X', template: 'nope' }, /template/);
   });
 
   test('list_boards', async () => {
@@ -331,7 +346,7 @@ describe('over HTTP', () => {
       name: 'create_board',
       arguments: { title: 'Over HTTP' },
     })) as CallToolResult;
-    expect(res.structuredContent).toEqual({ boardId: 'over-http', created: true });
+    expect(res.structuredContent).toEqual({ boardId: 'over-http', created: true, template: 'blank' });
     await http.callTool({ name: 'upsert_screen', arguments: { boardId: 'over-http', name: 'Home' } });
     expect(server.store.get('over-http').board.cards).toHaveLength(1);
     expect(server.store.openChangeset('over-http')?.client).toBe('codex');

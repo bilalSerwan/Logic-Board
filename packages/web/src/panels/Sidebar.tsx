@@ -1,4 +1,4 @@
-import type { BoardListItem } from '@logicboard/core/browser';
+import { TEMPLATES, TEMPLATE_NAMES, type BoardListItem, type TemplateName } from '@logicboard/core/browser';
 import { useEffect, useRef, useState } from 'react';
 import { api } from '../state/api';
 import { attempt, selectBoard, useApp } from '../state/store';
@@ -12,6 +12,7 @@ export function Sidebar() {
   const creating = useApp((s) => s.creatingBoard);
   const setCreating = (creatingBoard: boolean) => useApp.setState({ creatingBoard, sidebarOpen: true });
   const [showArchived, setShowArchived] = useState(false);
+  const [template, setTemplate] = useState<TemplateName>('blank');
 
   const q = query.trim().toLowerCase();
   const match = (b: BoardListItem) => !q || b.title.toLowerCase().includes(q) || b.id.includes(q);
@@ -20,8 +21,10 @@ export function Sidebar() {
 
   const create = async (title: string) => {
     setCreating(false);
+    const from = template;
+    setTemplate('blank');
     if (!title.trim()) return;
-    const board = await attempt(() => api.createBoard(title.trim()));
+    const board = await attempt(() => api.createBoard(title.trim(), from));
     if (board) selectBoard(board.id);
   };
 
@@ -53,17 +56,37 @@ export function Sidebar() {
         {open.length === 0 && q && <li className="section-label">No match</li>}
       </ul>
       {creating ? (
-        <input
-          className="new-board-input"
-          autoFocus
-          placeholder="Feature name, e.g. Login with OTP"
-          aria-label="New board title"
-          onBlur={(e) => void create(e.currentTarget.value)}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter') void create(e.currentTarget.value);
-            if (e.key === 'Escape') setCreating(false);
-          }}
-        />
+        <div className="new-board-form">
+          <input
+            className="new-board-input"
+            autoFocus
+            placeholder="Feature name, e.g. Login with OTP"
+            aria-label="New board title"
+            onBlur={(e) => void create(e.currentTarget.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') void create(e.currentTarget.value);
+              if (e.key === 'Escape') {
+                setTemplate('blank');
+                setCreating(false);
+              }
+            }}
+          />
+          <div className="templates" role="radiogroup" aria-label="Template">
+            {TEMPLATE_NAMES.map((name) => (
+              <button
+                key={name}
+                role="radio"
+                aria-checked={template === name}
+                title={TEMPLATES[name].description}
+                // Keep focus in the title input, so choosing a template does not create the board.
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => setTemplate(name)}
+              >
+                {TEMPLATES[name].label}
+              </button>
+            ))}
+          </div>
+        </div>
       ) : (
         <button className="new-board" onClick={() => setCreating(true)} disabled={!workspace?.exists}>
           + New board

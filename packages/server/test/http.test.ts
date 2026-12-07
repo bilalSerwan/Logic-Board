@@ -53,6 +53,22 @@ describe('boards API', () => {
     expect(snap).toMatchObject({ rev: 1, layout: { free: [] }, board: { cards: [] } });
   });
 
+  test('create from a template', async () => {
+    const res = await app.inject({
+      method: 'POST',
+      url: '/api/boards',
+      payload: { title: 'Crash on login', template: 'bug' },
+    });
+    expect(res.statusCode).toBe(201);
+    expect(res.json().cards.map((c: { type: string }) => c.type)).toEqual(['screen', 'rule']);
+    const bad = await app.inject({
+      method: 'POST',
+      url: '/api/boards',
+      payload: { title: 'X', template: 'nope' },
+    });
+    expect(bad.statusCode).toBe(400);
+  });
+
   test('rename and archive via PATCH', async () => {
     await create('Login with OTP');
     const res = await app.inject({

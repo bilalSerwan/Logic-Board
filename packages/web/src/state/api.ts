@@ -5,6 +5,7 @@ import type {
   BoardListItem,
   BoardRefs,
   BoardSnapshot,
+  TemplateName,
 } from '@logicboard/core/browser';
 
 async function request<T>(method: string, url: string, body?: unknown): Promise<T> {
@@ -27,7 +28,8 @@ export const api = {
   listBoards: () => request<BoardListItem[]>('GET', '/api/boards'),
   getBoard: (id: string) => request<BoardSnapshot>('GET', `/api/boards/${encodeURIComponent(id)}`),
   markdownUrl: (id: string) => `/api/boards/${encodeURIComponent(id)}/export.md`,
-  createBoard: (title: string) => request<Board>('POST', '/api/boards', { title }),
+  createBoard: (title: string, template: TemplateName = 'blank') =>
+    request<Board>('POST', '/api/boards', { title, template }),
   patchBoard: (id: string, patch: { title?: string; archived?: boolean; refs?: BoardRefs | null }) =>
     request<{ board: Board; rev: number }>('PATCH', `/api/boards/${encodeURIComponent(id)}`, patch),
   async uploadAsset(boardId: string, fileId: string, blob: Blob): Promise<AssetFile> {

@@ -4,6 +4,8 @@ import { extname } from 'node:path';
 import {
   BoardRefs,
   LogicBoardError,
+  TEMPLATES,
+  TEMPLATE_NAMES,
   VERSION,
   boardToMarkdown,
   type BoardStore,
@@ -13,7 +15,11 @@ import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { EXPORT_FORMATS, exportBoard, type Renderer } from '../export.js';
 
-const CreateBody = z.object({ title: z.string(), refs: BoardRefs.optional() });
+const CreateBody = z.object({
+  title: z.string(),
+  refs: BoardRefs.optional(),
+  template: z.enum(TEMPLATE_NAMES).default('blank'),
+});
 const PatchBody = z
   .object({ title: z.string(), archived: z.boolean(), refs: BoardRefs.nullable() })
   .partial()
@@ -90,7 +96,9 @@ export function registerRoutes(
     const board = await store.create(
       body.refs ? { title: body.title, refs: body.refs } : { title: body.title },
     );
-    return reply.code(201).send(board);
+    const ops = TEMPLATES[body.template].ops;
+    if (ops.length) await store.apply(board.id, 'human', ops);
+    return reply.code(201).send(ops.length ? store.get(board.id).board : board);
   });
 
   app.get<{ Params: { id: string } }>('/api/boards/:id', async (req): Promise<BoardSnapshot> => {

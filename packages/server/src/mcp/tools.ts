@@ -5,6 +5,8 @@ import {
   BoardRefs,
   LinkInput,
   LogicBoardError,
+  TEMPLATES,
+  TEMPLATE_NAMES,
   RemoveCardInput,
   UnlinkInput,
   UpdateCardInput,
@@ -269,10 +271,15 @@ export function createMcpServer(ctx: McpContext): McpServer {
     'Use when no board exists for the feature yet (check list_boards first). One board per feature. If a board with the same name exists, it is returned instead of a duplicate. Example: {"title": "Visa Card Auto Renew", "refs": {"jira": "FL-1234", "branch": "feature/visa-auto-renew"}}.',
     {
       title: z.string().min(1).max(120).describe('Feature name, e.g. "Visa Card Auto Renew".'),
-      template: z.enum(['blank']).default('blank').describe('Only "blank" for now.'),
+      template: z
+        .enum(TEMPLATE_NAMES)
+        .default('blank')
+        .describe(
+          'Starting skeleton: "blank"; "api-screen" (endpoint, screen, state, rule); "bug" (where, expected, steps); "refactor" (before, after, rule). Rename the placeholder cards and work through the open notes.',
+        ),
       refs: BoardRefs.optional().describe('Optional Jira key, git branch and PR URL.'),
     },
-    async ({ title, refs }) => {
+    async ({ title, refs, template }) => {
       if (!(await store.exists())) {
         await store.init();
         await ctx.onWorkspaceCreated?.();
@@ -282,10 +289,16 @@ export function createMcpServer(ctx: McpContext): McpServer {
         return text(`Board "${slug}" already exists; using it.`, { boardId: slug, created: false });
       }
       const board = await store.create({ title, ...(refs ? { refs } : {}) });
+      const ops = TEMPLATES[template].ops;
+      if (ops.length) await store.apply(board.id, 'human', ops);
       const url = ctx.url?.();
-      return text(`Created board ${board.id}.${url ? ` Open ${url}/b/${board.id}` : ''}`, {
+      const from = ops.length
+        ? ` from the "${template}" template; call get_board to see the placeholders`
+        : '';
+      return text(`Created board ${board.id}${from}.${url ? ` Open ${url}/b/${board.id}` : ''}`, {
         boardId: board.id,
         created: true,
+        template,
       });
     },
   );

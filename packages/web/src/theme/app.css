@@ -311,6 +311,31 @@ input.board-title {
   font-weight: 600;
   color: var(--lb-text-muted);
 }
+.new-board-form {
+  display: flex;
+  flex-direction: column;
+}
+.templates {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: -2px 12px 8px;
+}
+.templates button {
+  font: inherit;
+  font-size: 12px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--lb-border);
+  background: var(--lb-surface);
+  color: inherit;
+  cursor: pointer;
+}
+.templates button[aria-checked='true'] {
+  border-color: var(--lb-focus);
+  background: var(--lb-focus);
+  color: var(--lb-inverse-text);
+}
 .new-board-input {
   margin: 8px 12px;
   height: 32px;

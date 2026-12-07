@@ -53,7 +53,7 @@ test(
       name: 'create_board',
       arguments: { title: 'Via stdio' },
     })) as CallToolResult;
-    expect(res.structuredContent).toEqual({ boardId: 'via-stdio', created: true });
+    expect(res.structuredContent).toEqual({ boardId: 'via-stdio', created: true, template: 'blank' });
     const list = (await client.callTool({ name: 'list_boards', arguments: {} })) as CallToolResult;
     expect(list.content[0]).toMatchObject({ text: 'via-stdio: Via stdio (0 open notes, 0 to review)' });
     await client.close();
