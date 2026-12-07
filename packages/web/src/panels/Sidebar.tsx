@@ -6,7 +6,9 @@ import {
   type TemplateName,
 } from '@logicboard/core/browser';
 import { useEffect, useRef, useState } from 'react';
+import { useAccount } from '../state/account';
 import { api } from '../state/api';
+import { AccountBar } from './Settings';
 import { attempt, openItem, selectBoard, useApp } from '../state/store';
 
 export function Sidebar() {
@@ -14,6 +16,7 @@ export function Sidebar() {
   const currentId = useApp((s) => s.currentId);
   const connected = useApp((s) => s.connected);
   const workspace = useApp((s) => s.workspace);
+  const accounts = useAccount((s) => s.mode === 'accounts');
   const [query, setQuery] = useState('');
   const creating = useApp((s) => s.creatingBoard);
   const setCreating = (creatingBoard: boolean) => useApp.setState({ creatingBoard, sidebarOpen: true });
@@ -139,7 +142,8 @@ export function Sidebar() {
         </div>
       )}
       <div className="sidebar-footer">
-        {workspace && (
+        <AccountBar />
+        {workspace && !accounts && (
           <span className="path" title={workspace.root}>
             {workspace.root}
           </span>

@@ -64,6 +64,49 @@ export async function startServer(
   };
 }
 
+/** Run `logicboard serve` (the account server) on a fresh data folder. */
+export async function startAccountServer(extraArgs: string[] = []): Promise<{
+  url: string;
+  dataDir: string;
+  stop: () => Promise<void>;
+}> {
+  const dataDir = await mkdtemp(join(tmpdir(), 'lb-e2e-data-'));
+  const server: ChildProcess = spawn(
+    process.execPath,
+    [
+      join(repoRoot, 'packages', 'server', 'bin', 'logicboard.js'),
+      'serve',
+      '--data',
+      dataDir,
+      '--port',
+      '0',
+      ...extraArgs,
+    ],
+    { stdio: ['ignore', 'pipe', 'inherit'] },
+  );
+  const url = await new Promise<string>((resolve, reject) => {
+    let out = '';
+    server.stdout!.on('data', (chunk: Buffer) => {
+      out += chunk.toString();
+      const m = /open\s+(http:\/\/\S+)/.exec(out);
+      if (m?.[1]) resolve(m[1]);
+    });
+    server.once('exit', (code) => reject(new Error(`server exited with ${code}: ${out}`)));
+    setTimeout(() => reject(new Error(`server did not start: ${out}`)), 15_000);
+  });
+  return {
+    url,
+    dataDir,
+    stop: async () => {
+      if (server.exitCode === null) {
+        server.kill('SIGTERM');
+        await new Promise((r) => server.once('exit', r));
+      }
+      await rm(dataDir, { recursive: true, force: true });
+    },
+  };
+}
+
 /** A minimal MCP client over Streamable HTTP (plain fetch), as an agent would connect. */
 export async function mcpClient(url: string, name = 'e2e-agent') {
   let session: string | undefined;

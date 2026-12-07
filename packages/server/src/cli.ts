@@ -199,7 +199,7 @@ async function serve(args: CliArgs): Promise<void> {
   const server = await startHosted({
     dataDir: args.data ?? resolve(args.cwd, 'logicboard-data'),
     ...(args.host ? { host: args.host } : {}),
-    ...(args.port ? { port: args.port } : {}),
+    ...(args.port !== undefined ? { port: args.port } : {}),
     openSignup: args.openSignup,
     webDir,
   });
