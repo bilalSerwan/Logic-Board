@@ -23,7 +23,15 @@ import {
   toDrafts,
   type RowDraft,
 } from '../inspector/model';
-import { acceptChanges, applyOps, select, setPosition, showToast, useApp } from '../state/store';
+import {
+  acceptChanges,
+  applyOps,
+  rejectChanges,
+  select,
+  setPosition,
+  showToast,
+  useApp,
+} from '../state/store';
 import { acceptIdsFor, cardTouched, rowChanges } from '../inspector/review';
 import { codeView } from '../inspector/code';
 import { api } from '../state/api';
@@ -353,9 +361,22 @@ function ChangesSection({ board, card }: { board: Board; card: Card }) {
     <Section
       title="What changed"
       action={
-        <button className="btn small primary" onClick={() => acceptChanges(acceptIdsFor(board, card.id))}>
-          Accept
-        </button>
+        <span className="insp-actions">
+          <button
+            className="btn small"
+            title={
+              card.status === 'new'
+                ? 'Remove this card: the AI added it'
+                : 'Put this card back as it was before the AI changed it (a later edit of yours to it goes too)'
+            }
+            onClick={() => rejectChanges([card.id])}
+          >
+            Reject
+          </button>
+          <button className="btn small primary" onClick={() => acceptChanges(acceptIdsFor(board, card.id))}>
+            Accept
+          </button>
+        </span>
       }
     >
       <ul className="insp-changes">
@@ -689,9 +710,14 @@ function NotePanel({ board, layout, note }: { board: Board; layout: Layout; note
           <Section
             title="What changed"
             action={
-              <button className="btn small primary" onClick={() => acceptChanges([note.id])}>
-                Accept
-              </button>
+              <span className="insp-actions">
+                <button className="btn small" onClick={() => rejectChanges([note.id])}>
+                  Reject
+                </button>
+                <button className="btn small primary" onClick={() => acceptChanges([note.id])}>
+                  Accept
+                </button>
+              </span>
             }
           >
             <ul className="insp-changes">

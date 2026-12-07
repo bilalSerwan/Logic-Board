@@ -38,6 +38,8 @@ export type ClientMessage =
   | { type: 'board:relayout'; boardId: string; unpinAll?: boolean }
   /** Review mode's Accept: the given items, or everything (which also marks change sets reviewed). */
   | { type: 'board:accept'; boardId: string; ids?: string[] }
+  /** Review mode's Reject (FR-20): back to how these items were before the AI changed them. */
+  | { type: 'board:reject'; boardId: string; ids?: string[] }
   /** The tab's answer to export:request: base64 for png, text for svg and excalidraw. */
   | { type: 'export:result'; requestId: string; ok: true; data: string; mimeType: string }
   | { type: 'export:result'; requestId: string; ok: false; error: string }

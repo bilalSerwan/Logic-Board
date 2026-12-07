@@ -101,6 +101,50 @@ test('review mode: dim what did not change, step to the change, accept', async (
   expect(pageErrors).toEqual([]);
 });
 
+test('Phase 6: Reject puts a card back as it was before the AI changed it', async ({ page }) => {
+  const mcp = await seed();
+  await open(page);
+  const reviewBtn = page.getByRole('button', { name: /Review mode/ });
+  await reviewBtn.click();
+  const bar = page.getByRole('region', { name: 'Change set' });
+  await bar.getByRole('button', { name: 'Accept all' }).click();
+  await expect(bar).toContainText('Everything is reviewed');
+
+  // The agent changes a field type and adds a field and a rule.
+  await mcp.call('upsert_contract', {
+    boardId: BOARD,
+    method: 'GET',
+    endpoint: '/home',
+    fields: ['homeTitle: number', 'promo: string?'],
+  });
+  await mcp.call('upsert_rule', { boardId: BOARD, text: 'Show promo on weekends' });
+  await expect(bar).toContainText('1 new');
+
+  // Reject on the contract: its old field type is back and the new field is gone.
+  await bar.getByRole('button', { name: 'Next change' }).click();
+  await expect(page.getByLabel('Inspector')).toHaveAttribute('data-selection', 'c1');
+  await page
+    .locator('.insp-section', { hasText: 'What changed' })
+    .getByRole('button', { name: 'Reject' })
+    .click();
+  const contract = async () =>
+    JSON.stringify(
+      (
+        (await srv.readJson(srv.boardFile(BOARD, 'board.json'))) as { cards: Array<{ id: string }> }
+      ).cards.find((c) => c.id === 'c1'),
+    );
+  await expect.poll(contract).not.toMatch(/promo|"status"|"was"/);
+  expect(await contract()).toMatch(/"name":"homeTitle","type":"string","nullable":false/);
+
+  // Reject all removes the new rule.
+  page.once('dialog', (d) => void d.accept());
+  await bar.getByRole('button', { name: 'Reject all' }).click();
+  await expect(bar).toContainText('Everything is reviewed');
+  await expect.poll(statuses).not.toMatch(/"status"/);
+  expect(await statuses()).not.toMatch(/weekends/);
+  expect(pageErrors).toEqual([]);
+});
+
 test('export: PNG over MCP from the open tab; Markdown and SVG from the menu', async ({ page }) => {
   const mcp = await seed();
 

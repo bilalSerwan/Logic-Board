@@ -151,6 +151,13 @@ export const AcceptChangesInput = z.object({
   ids: z.array(z.string()).optional(),
 });
 
+/** Review mode's Reject: the store fills `restore` from the change sets (see rejectPlan). */
+export const RejectChangesInput = z.object({
+  restore: z.array(
+    z.object({ target: z.enum(['card', 'link', 'note']), id: z.string(), before: z.unknown() }),
+  ),
+});
+
 // ---- the union ---------------------------------------------------------------------
 
 export const BoardOp = z.discriminatedUnion('op', [
@@ -169,6 +176,7 @@ export const BoardOp = z.discriminatedUnion('op', [
   UpdateNoteInput.extend({ op: z.literal('updateNote') }),
   RemoveNoteInput.extend({ op: z.literal('removeNote') }),
   AcceptChangesInput.extend({ op: z.literal('acceptChanges') }),
+  RejectChangesInput.extend({ op: z.literal('rejectChanges') }),
 ]);
 
 export type BoardOp = z.infer<typeof BoardOp>;

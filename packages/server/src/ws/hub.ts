@@ -47,6 +47,11 @@ const ClientMessageSchema = z.discriminatedUnion('type', [
     ids: z.array(z.string()).max(500).optional(),
   }),
   z.object({
+    type: z.literal('board:reject'),
+    boardId: z.string(),
+    ids: z.array(z.string()).max(500).optional(),
+  }),
+  z.object({
     type: z.literal('presence:update'),
     boardId: z.string(),
     name: z.string().trim().min(1).max(40),
@@ -257,6 +262,10 @@ export class Hub {
           break;
         case 'board:accept':
           await this.store.acceptChanges(msg.boardId, msg.ids);
+          await this.sendChangesets(msg.boardId);
+          break;
+        case 'board:reject':
+          await this.store.rejectChanges(msg.boardId, msg.ids);
           await this.sendChangesets(msg.boardId);
           break;
         case 'export:result': {

@@ -252,6 +252,12 @@ export function acceptChanges(ids?: string[]): void {
   if (boardId) connection.send({ type: 'board:accept', boardId, ...(ids ? { ids } : {}) });
 }
 
+/** Review mode's Reject (FR-20): these cards / notes / links, or everything, go back to before the AI. */
+export function rejectChanges(ids?: string[]): void {
+  const boardId = useApp.getState().currentId;
+  if (boardId) connection.send({ type: 'board:reject', boardId, ...(ids ? { ids } : {}) });
+}
+
 export function setReviewMode(on: boolean): void {
   useApp.setState({ reviewMode: on });
 }

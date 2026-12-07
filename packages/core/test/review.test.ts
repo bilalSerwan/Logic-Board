@@ -157,3 +157,93 @@ describe('store: change sets for review', () => {
     expect(latest).toMatchObject({ open: true, summary: { counts: { new: 0, changed: 1 } } });
   });
 });
+
+describe('store: reject (FR-20)', () => {
+  let root: string;
+  let store: BoardStore;
+  let tick = 0;
+  beforeEach(async () => {
+    root = await mkdtemp(join(tmpdir(), 'lb-reject-'));
+    tick = 0;
+    store = await BoardStore.open(root, {
+      init: true,
+      debounceMs: 5,
+      now: () => new Date(Date.UTC(2026, 11, 7, 10, 0, tick++)),
+    });
+  });
+  afterEach(async () => {
+    await store.close();
+    await rm(root, { recursive: true, force: true });
+  });
+
+  const base: BoardOpInput[] = [
+    home(['homeTitle: string', 'count: number']),
+    { op: 'upsertScreen', name: 'Home', elements: ['titleLabel', 'countText'] },
+    { op: 'upsertFunction', name: 'loadHome', file: 'src/home.ts', description: 'Loads the home payload.' },
+    { op: 'link', from: 'GET /home.homeTitle', to: 'Home.titleLabel', type: 'displays' },
+    { op: 'link', from: 'GET /home.count', to: 'Home.countText', type: 'displays' },
+  ];
+  const meaning = (id: string) => {
+    const { board } = store.get(id);
+    return JSON.parse(JSON.stringify({ cards: board.cards, links: board.links, notes: board.notes }));
+  };
+
+  async function withAiChanges() {
+    const { id } = await store.create({ title: 'Visa' });
+    await store.apply(id, 'human', base);
+    const reviewed = meaning(id);
+    const cs = store.beginChangeset(id, 'Subtitle', 'claude-code').changeset;
+    await store.apply(id, 'ai', [
+      home(['homeTitle: number', 'homeSubtitle: string?']), // changed row + new row
+      { op: 'upsertScreen', name: 'Home', elements: ['subtitleLabel'] },
+      { op: 'link', from: 'GET /home.homeSubtitle', to: 'Home.subtitleLabel', type: 'displays' },
+      { op: 'upsertRule', text: 'Show subtitle when ON', affects: ['Home.subtitleLabel'] }, // new card + link
+      { op: 'updateCard', cardId: 'f1', patch: { description: 'Loads it twice.' } }, // card property
+      { op: 'addNote', text: 'Expired cards?', on: 's1', assignee: 'human' },
+    ]);
+    await store.apply(id, 'ai', [{ op: 'removeCard', cardId: 'GET /home' }]); // shown as removed
+    store.endChangeset(cs.id);
+    return { id, reviewed };
+  }
+
+  test('reject all puts the board back exactly as it was reviewed, and marks change sets reviewed', async () => {
+    const { id, reviewed } = await withAiChanges();
+    expect(meaning(id)).not.toEqual(reviewed);
+    await store.rejectChanges(id);
+    expect(meaning(id)).toEqual(reviewed);
+    expect(validateBoard(store.get(id).board)).toEqual([]);
+    const list = await store.listChangesets(id);
+    expect(list.every((c) => c.changeset.reviewedAt)).toBe(true);
+  });
+
+  test('rejecting one card restores it with its own links and notes; the rest stays for review', async () => {
+    const { id, reviewed } = await withAiChanges();
+    await store.rejectChanges(id, ['s1']);
+    const { board } = store.get(id);
+    const screen = board.cards.find((c) => c.id === 's1')!;
+    expect(screen).toEqual(reviewed.cards.find((c: { id: string }) => c.id === 's1'));
+    expect(board.notes).toEqual([]); // the note on s1 went with it
+    // The link to the rejected subtitleLabel row is gone; the rule stays but no longer targets it.
+    expect(board.links.some((l) => l.to === 's1.subtitleLabel')).toBe(false);
+    const rule = board.cards.find((c) => c.type === 'rule')!;
+    expect(rule).toMatchObject({ status: 'new', affects: [] });
+    expect(board.cards.find((c) => c.id === 'f1')).toMatchObject({
+      status: 'changed',
+      description: 'Loads it twice.',
+    });
+    expect(validateBoard(board)).toEqual([]);
+  });
+
+  test('accepted items are left alone; unknown ids are refused', async () => {
+    const { id, reviewed } = await withAiChanges();
+    await store.acceptChanges(id, ['f1']);
+    await store.rejectChanges(id);
+    const f1 = store.get(id).board.cards.find((c) => c.id === 'f1')!;
+    expect(f1).toMatchObject({ description: 'Loads it twice.' });
+    expect(f1).not.toHaveProperty('status');
+    expect(meaning(id).cards.filter((c: { id: string }) => c.id !== 'f1')).toEqual(
+      reviewed.cards.filter((c: { id: string }) => c.id !== 'f1'),
+    );
+    await expect(store.rejectChanges(id, ['nope'])).rejects.toThrow(/nope/);
+  });
+});

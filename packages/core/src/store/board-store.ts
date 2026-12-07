@@ -22,6 +22,8 @@ import {
 } from '../changeset/changeset.js';
 import { BoardOp, type BoardOpInput } from '../ops/inputs.js';
 import { applyOp, validateBoard, type OpResult } from '../ops/ops.js';
+import { rejectPlan } from '../ops/reject.js';
+import { splitRef } from '../refs.js';
 import { ChangeSet, type Author, type Op } from '../schema.js';
 import { boardPaths, hashText, readTextIfExists, workspacePaths, writeFileAtomic } from './fs.js';
 import { autoLayout, type AutoLayoutOptions } from '../layout/auto-layout.js';
@@ -459,6 +461,44 @@ export class BoardStore {
       // new one that is measured against what was just accepted.
       const open = this.open.get(boardId);
       if (open) this.endChangeset(open.cs.id);
+      const at = this.now().toISOString();
+      for (const { changeset, open } of await this.listChangesets(boardId)) {
+        if (open || changeset.reviewedAt) continue;
+        changeset.reviewedAt = at;
+        this.persistChangeset(changeset);
+        this.emit({ type: 'changeset', boardId, phase: 'reviewed', changeset });
+      }
+    }
+    return result;
+  }
+
+  /**
+   * Review mode's Reject, as the person (FR-20): the given cards, links and notes (with a card's own
+   * unreviewed links and notes), or everything, go back to how they were before the AI changed them.
+   * With no ids the change sets are marked reviewed, as Accept all does.
+   */
+  async rejectChanges(boardId: string, ids?: string[]): Promise<ApplyResult> {
+    const { board } = this.get(boardId);
+    let wanted = ids;
+    if (ids) {
+      // A card brings its own unreviewed links and notes, as Accept does in the inspector.
+      const extra = new Set(ids);
+      for (const id of ids) {
+        for (const l of board.links)
+          if (l.status && (splitRef(l.from).id === id || splitRef(l.to).id === id)) extra.add(l.id);
+        for (const n of board.notes) if (n.status && n.on && splitRef(n.on).id === id) extra.add(n.id);
+      }
+      wanted = [...extra];
+    }
+    // Ops from the open change set count too: the agent may still be writing.
+    if (!ids) {
+      const open = this.open.get(boardId);
+      if (open) this.endChangeset(open.cs.id);
+    }
+    const changesets = (await this.listChangesets(boardId)).map((x) => x.changeset);
+    const restore = rejectPlan(board, changesets, wanted);
+    const result = await this.apply(boardId, 'human', [{ op: 'rejectChanges', restore }]);
+    if (!ids) {
       const at = this.now().toISOString();
       for (const { changeset, open } of await this.listChangesets(boardId)) {
         if (open || changeset.reviewedAt) continue;

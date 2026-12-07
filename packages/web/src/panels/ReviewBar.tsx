@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { acceptChanges, focusItem, setReviewMode, useApp } from '../state/store';
+import { acceptChanges, focusItem, rejectChanges, setReviewMode, useApp } from '../state/store';
 import { refName } from '../inspector/model';
 import { touchedItems } from '../inspector/review';
 
@@ -11,7 +11,7 @@ const ago = (iso: string) => {
   return new Date(iso).toLocaleDateString();
 };
 
-/** Bottom of the canvas in review mode: the latest unreviewed change set, ‹ › and Accept all. */
+/** Bottom of the canvas in review mode: the latest unreviewed change set, ‹ ›, Reject all and Accept all. */
 export function ReviewBar() {
   const current = useApp((s) => s.current);
   const changesets = useApp((s) => s.changesets);
@@ -73,6 +73,16 @@ export function ReviewBar() {
       </span>
       <button className="btn icon" aria-label="Next change" title="Next change" onClick={() => step(1)}>
         ›
+      </button>
+      <button
+        className="btn"
+        title="Undo every unreviewed AI change on this board"
+        onClick={() => {
+          if (confirm('Reject all AI changes not reviewed yet? Each item goes back to how it was before.'))
+            rejectChanges();
+        }}
+      >
+        Reject all
       </button>
       <button className="btn primary" onClick={() => acceptChanges()}>
         Accept all

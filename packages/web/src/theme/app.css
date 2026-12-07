@@ -1055,3 +1055,8 @@ a.chip:hover {
   font-size: 12px;
   opacity: 0.7;
 }
+
+.insp-actions {
+  display: inline-flex;
+  gap: 6px;
+}

@@ -268,6 +268,19 @@ describe('review mode over websocket', () => {
     const after = await a.waitFor('changesets:list', (m) => !!m.changesets[0]?.reviewedAt, { from });
     expect(after.changesets[0]!.reviewedAt).toBeDefined();
   });
+
+  test('Reject all removes what the AI added and marks the change set reviewed', async () => {
+    const a = await connect();
+    a.send({ type: 'subscribe', boardId: 'live' });
+    await a.waitFor('changesets:list');
+    await aiChange();
+    await a.waitFor('board:snapshot', (m) => m.board.cards.length === 1);
+    const from = a.messages.length;
+    a.send({ type: 'board:reject', boardId: 'live' });
+    await a.waitFor('board:snapshot', (m) => m.board.cards.length === 0, { from });
+    const after = await a.waitFor('changesets:list', (m) => !!m.changesets[0]?.reviewedAt, { from });
+    expect(after.changesets[0]!.reviewedAt).toBeDefined();
+  });
 });
 
 describe('exports drawn by the tab', () => {

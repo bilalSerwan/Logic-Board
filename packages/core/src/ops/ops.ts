@@ -18,6 +18,7 @@ import {
   type Status,
 } from '../schema.js';
 import type { BoardOp, FieldInput, RowInput } from './inputs.js';
+import { applyReject, type Restore } from './reject.js';
 
 export interface OpContext {
   author: Author;
@@ -666,6 +667,9 @@ export function applyOp(board: Board, op: BoardOp, ctx: OpContext): OpResult {
 
     case 'acceptChanges':
       return acceptChanges(board, op.ids);
+
+    case 'rejectChanges':
+      return applyReject(board, op.restore as Restore[]);
 
     case 'updateCard': {
       const card = findCard(board, op.cardId);

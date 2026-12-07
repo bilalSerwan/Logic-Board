@@ -307,7 +307,9 @@ describe('Screen card screenshots (FR-10)', () => {
     board([{ op: 'upsertScreen', name: 'Home', elements: ['titleLabel'], screenshot: 'assets/shot-s1.png' }]);
 
   test('the card grows by the picture box and the rows move below it', () => {
-    const plain = cardGeometry(board([{ op: 'upsertScreen', name: 'Home', elements: ['titleLabel'] }]).cards[0]!);
+    const plain = cardGeometry(
+      board([{ op: 'upsertScreen', name: 'Home', elements: ['titleLabel'] }]).cards[0]!,
+    );
     const shot = cardGeometry(withShot().cards[0]!);
     expect(shot.rows[0]!.y - plain.rows[0]!.y).toBe(METRICS.screenShotH + METRICS.pad);
     expect(shot.h).toBeGreaterThan(plain.h);
@@ -324,7 +326,12 @@ describe('Screen card screenshots (FR-10)', () => {
       screenshots: { 'assets/shot-s1.png': { fileId: 'f1', width: 1170, height: 2532 } }, // a phone screenshot
     });
     const img = els.find((e) => e.id === 'lb:s1:shot')!;
-    expect(img).toMatchObject({ type: 'image', fileId: 'f1', locked: true, customData: { lb: { role: 'image' } } });
+    expect(img).toMatchObject({
+      type: 'image',
+      fileId: 'f1',
+      locked: true,
+      customData: { lb: { role: 'image' } },
+    });
     const w = img.width as number;
     const h = img.height as number;
     expect(h).toBe(METRICS.screenShotH); // tall picture: limited by height

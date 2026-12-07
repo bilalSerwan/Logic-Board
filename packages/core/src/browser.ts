@@ -15,3 +15,4 @@ export * from './code/symbols.js';
 export * from './templates.js';
 export * from './search.js';
 export * from './export/prompt.js';
+export * from './ops/reject.js';
