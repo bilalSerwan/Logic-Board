@@ -12,210 +12,245 @@
       "x": 0,
       "y": 258,
       "w": 260,
-      "h": 320,
+      "h": 348,
       "pinned": false
     },
     "c4": {
       "x": 0,
-      "y": 618,
+      "y": 646,
       "w": 260,
       "h": 152,
       "pinned": false
     },
     "st2": {
       "x": 0,
-      "y": 1099,
+      "y": 1677,
       "w": 260,
       "h": 210,
       "pinned": false
     },
     "c2": {
       "x": 0,
-      "y": 1568,
+      "y": 2217,
       "w": 260,
       "h": 208,
       "pinned": false
     },
     "st1": {
       "x": 0,
-      "y": 2180,
+      "y": 2569,
       "w": 260,
       "h": 154,
       "pinned": false
     },
     "f5": {
       "x": 380,
-      "y": 735,
+      "y": 759,
       "w": 260,
       "h": 116,
       "pinned": false
     },
     "f8": {
       "x": 380,
-      "y": 891,
+      "y": 915,
       "w": 260,
       "h": 116,
       "pinned": false
     },
     "r2": {
       "x": 380,
-      "y": 1047,
+      "y": 1071,
       "w": 260,
       "h": 114,
       "pinned": false
     },
     "r3": {
       "x": 380,
-      "y": 1201,
+      "y": 1225,
       "w": 260,
       "h": 174,
       "pinned": false
     },
-    "f6": {
-      "x": 380,
-      "y": 1415,
-      "w": 260,
-      "h": 98,
-      "pinned": false
-    },
     "f13": {
       "x": 380,
-      "y": 1553,
+      "y": 1439,
       "w": 260,
       "h": 116,
       "pinned": false
     },
+    "r6": {
+      "x": 380,
+      "y": 1595,
+      "w": 260,
+      "h": 174,
+      "pinned": false
+    },
+    "f15": {
+      "x": 380,
+      "y": 1809,
+      "w": 260,
+      "h": 116,
+      "pinned": false
+    },
+    "f17": {
+      "x": 380,
+      "y": 1965,
+      "w": 260,
+      "h": 116,
+      "pinned": false
+    },
+    "f6": {
+      "x": 380,
+      "y": 2121,
+      "w": 260,
+      "h": 98,
+      "pinned": false
+    },
     "f7": {
       "x": 380,
-      "y": 1709,
+      "y": 2259,
       "w": 260,
       "h": 116,
       "pinned": false
     },
     "f14": {
       "x": 380,
-      "y": 1865,
+      "y": 2415,
+      "w": 260,
+      "h": 116,
+      "pinned": false
+    },
+    "f16": {
+      "x": 380,
+      "y": 2571,
       "w": 260,
       "h": 116,
       "pinned": false
     },
     "f12": {
       "x": 380,
-      "y": 2021,
+      "y": 2727,
       "w": 260,
       "h": 116,
       "pinned": false
     },
     "f3": {
       "x": 380,
-      "y": 2177,
+      "y": 2883,
       "w": 260,
       "h": 98,
       "pinned": false
     },
     "f2": {
       "x": 380,
-      "y": 2315,
+      "y": 3021,
       "w": 260,
       "h": 116,
       "pinned": false
     },
     "f10": {
       "x": 380,
-      "y": 2471,
-      "w": 260,
-      "h": 116,
-      "pinned": false
-    },
-    "f4": {
-      "x": 380,
-      "y": 2627,
-      "w": 260,
-      "h": 98,
-      "pinned": false
-    },
-    "f1": {
-      "x": 380,
-      "y": 2765,
+      "y": 3177,
       "w": 260,
       "h": 116,
       "pinned": false
     },
     "f11": {
       "x": 380,
-      "y": 2921,
+      "y": 3333,
+      "w": 260,
+      "h": 116,
+      "pinned": false
+    },
+    "f4": {
+      "x": 380,
+      "y": 3489,
+      "w": 260,
+      "h": 98,
+      "pinned": false
+    },
+    "f1": {
+      "x": 380,
+      "y": 3627,
       "w": 260,
       "h": 116,
       "pinned": false
     },
     "r1": {
       "x": 380,
-      "y": 3077,
+      "y": 3783,
       "w": 260,
       "h": 154,
       "pinned": false
     },
     "d1": {
       "x": 380,
-      "y": 3271,
+      "y": 3977,
       "w": 260,
       "h": 192,
       "pinned": false
     },
     "d2": {
       "x": 380,
-      "y": 3503,
+      "y": 4209,
       "w": 260,
       "h": 152,
       "pinned": false
     },
     "d3": {
       "x": 380,
-      "y": 3695,
+      "y": 4401,
       "w": 260,
       "h": 172,
       "pinned": false
     },
     "f9": {
       "x": 380,
-      "y": 3907,
+      "y": 4613,
       "w": 260,
       "h": 116,
       "pinned": false
     },
     "r4": {
       "x": 380,
-      "y": 4063,
+      "y": 4769,
       "w": 260,
       "h": 156,
       "pinned": false
     },
     "d4": {
       "x": 380,
-      "y": 4259,
+      "y": 4965,
       "w": 260,
       "h": 190,
       "pinned": false
     },
     "r5": {
       "x": 380,
-      "y": 4489,
+      "y": 5195,
       "w": 260,
       "h": 154,
       "pinned": false
     },
     "d5": {
       "x": 380,
-      "y": 4683,
+      "y": 5389,
+      "w": 260,
+      "h": 172,
+      "pinned": false
+    },
+    "d6": {
+      "x": 380,
+      "y": 5601,
       "w": 260,
       "h": 172,
       "pinned": false
     },
     "s1": {
       "x": 760,
-      "y": 208,
+      "y": 213,
       "w": 200,
-      "h": 448,
+      "h": 532,
       "pinned": false
     },
     "n1": {
@@ -231,7 +266,7 @@
       "id": "self-1",
       "type": "text",
       "x": 0,
-      "y": -380,
+      "y": -420,
       "width": 493,
       "height": 35,
       "angle": 0,
@@ -246,11 +281,11 @@
       "frameId": null,
       "roundness": null,
       "seed": 1722311501,
-      "version": 2,
-      "versionNonce": 519274143,
+      "version": 1,
+      "versionNonce": 196594408,
       "isDeleted": false,
-      "boundElements": [],
-      "updated": 1796642911098,
+      "boundElements": null,
+      "updated": 1765047600000,
       "link": null,
       "locked": false,
       "text": "LogicBoard (self): what is built",
@@ -262,13 +297,13 @@
       "textAlign": "left",
       "verticalAlign": "top",
       "containerId": null,
-      "index": "b4U"
+      "index": "a0"
     },
     {
       "id": "self-2",
       "type": "text",
       "x": 0,
-      "y": -336,
+      "y": -376,
       "width": 854,
       "height": 20,
       "angle": 0,
@@ -283,11 +318,11 @@
       "frameId": null,
       "roundness": null,
       "seed": 1671978644,
-      "version": 2,
-      "versionNonce": 453017297,
+      "version": 1,
+      "versionNonce": 287687077,
       "isDeleted": false,
-      "boundElements": [],
-      "updated": 1796642911098,
+      "boundElements": null,
+      "updated": 1765047600000,
       "link": null,
       "locked": false,
       "text": "The cards below describe LogicBoard itself, written through the same operations as the MCP tools.",
@@ -299,15 +334,15 @@
       "textAlign": "left",
       "verticalAlign": "top",
       "containerId": null,
-      "index": "b4V"
+      "index": "a1"
     },
     {
       "id": "self-3",
       "type": "rectangle",
       "x": 0,
-      "y": -300,
+      "y": -340,
       "width": 760,
-      "height": 170,
+      "height": 205,
       "angle": 0,
       "strokeColor": "#a89a2e",
       "backgroundColor": "#fff7ae",
@@ -322,8 +357,8 @@
         "type": 3
       },
       "seed": 1688756263,
-      "version": 2,
-      "versionNonce": 1919439551,
+      "version": 1,
+      "versionNonce": 1453196014,
       "isDeleted": false,
       "boundElements": [
         {
@@ -331,18 +366,18 @@
           "id": "self-4"
         }
       ],
-      "updated": 1796642911098,
+      "updated": 1765047600000,
       "link": null,
       "locked": false,
-      "index": "b4W"
+      "index": "a2"
     },
     {
       "id": "self-4",
       "type": "text",
-      "x": 29,
-      "y": -271,
-      "width": 703,
-      "height": 113,
+      "x": 19,
+      "y": -305,
+      "width": 723,
+      "height": 135,
       "angle": 0,
       "strokeColor": "#a89a2e",
       "backgroundColor": "transparent",
@@ -355,15 +390,15 @@
       "frameId": null,
       "roundness": null,
       "seed": 1638423406,
-      "version": 2,
-      "versionNonce": 84573361,
+      "version": 1,
+      "versionNonce": 671446451,
       "isDeleted": false,
-      "boundElements": [],
-      "updated": 1796642911098,
+      "boundElements": null,
+      "updated": 1765047600000,
       "link": null,
       "locked": false,
-      "text": "Phase 1 ✓ boards, free drawing → layout.json, live reload from disk\nPhase 2 ✓ typed cards, links, lanes, inspector, 19 MCP tools\nPhase 3 ✓ review mode, field diff, export PNG / SVG / .excalidraw / MD\nPhase 4 ✓ code awareness: symbol warnings, sync_from_code, update_card\nPhase 5 ✓ team mode: token, live cursors, templates, search, Jira links",
-      "originalText": "Phase 1 ✓ boards, free drawing → layout.json, live reload from disk\nPhase 2 ✓ typed cards, links, lanes, inspector, 19 MCP tools\nPhase 3 ✓ review mode, field diff, export PNG / SVG / .excalidraw / MD\nPhase 4 ✓ code awareness: symbol warnings, sync_from_code, update_card\nPhase 5 ✓ team mode: token, live cursors, templates, search, Jira links",
+      "text": "Phase 1 ✓ boards, free drawing → layout.json, live reload from disk\nPhase 2 ✓ typed cards, links, lanes, inspector, 19 MCP tools\nPhase 3 ✓ review mode, field diff, export PNG / SVG / .excalidraw / MD\nPhase 4 ✓ code awareness: symbol warnings, sync_from_code, update_card\nPhase 5 ✓ team mode: token, live cursors, templates, search, Jira links\nPhase 6 ✓ copy as prompt, screenshots on screens, reject · next: accounts",
+      "originalText": "Phase 1 ✓ boards, free drawing → layout.json, live reload from disk\nPhase 2 ✓ typed cards, links, lanes, inspector, 19 MCP tools\nPhase 3 ✓ review mode, field diff, export PNG / SVG / .excalidraw / MD\nPhase 4 ✓ code awareness: symbol warnings, sync_from_code, update_card\nPhase 5 ✓ team mode: token, live cursors, templates, search, Jira links\nPhase 6 ✓ copy as prompt, screenshots on screens, reject · next: accounts",
       "fontSize": 18,
       "fontFamily": 5,
       "lineHeight": 1.25,
@@ -371,7 +406,7 @@
       "textAlign": "left",
       "verticalAlign": "middle",
       "containerId": "self-3",
-      "index": "b4X"
+      "index": "a3"
     }
   ],
   "files": {}

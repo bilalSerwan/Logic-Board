@@ -40,7 +40,6 @@
     },
     {
       "id": "c2",
-      "status": "changed",
       "type": "contract",
       "method": "POST",
       "endpoint": "/mcp",
@@ -63,8 +62,7 @@
         {
           "name": "authorization",
           "type": "Bearer",
-          "nullable": true,
-          "status": "new"
+          "nullable": true
         }
       ],
       "description": "MCP Streamable HTTP: 22 tools (search new, create_board templates), one session per agent. In team mode remote agents send the token."
@@ -114,7 +112,12 @@
         {
           "name": "presence",
           "type": "Peer[]",
-          "nullable": false,
+          "nullable": false
+        },
+        {
+          "name": "reject",
+          "type": "ids",
+          "nullable": true,
           "status": "new"
         }
       ],
@@ -141,7 +144,6 @@
     },
     {
       "id": "st2",
-      "status": "changed",
       "type": "state",
       "name": "useApp",
       "keys": [
@@ -159,13 +161,11 @@
         },
         {
           "name": "peers",
-          "type": "Peer[]",
-          "status": "new"
+          "type": "Peer[]"
         },
         {
           "name": "myName",
-          "type": "string",
-          "status": "new"
+          "type": "string"
         }
       ]
     },
@@ -251,15 +251,24 @@
           "name": "codeSection"
         },
         {
-          "name": "people",
+          "name": "people"
+        },
+        {
+          "name": "searchResults"
+        },
+        {
+          "name": "templatePicker"
+        },
+        {
+          "name": "rejectButton",
           "status": "new"
         },
         {
-          "name": "searchResults",
+          "name": "copyAsPrompt",
           "status": "new"
         },
         {
-          "name": "templatePicker",
+          "name": "screenshot",
           "status": "new"
         }
       ]
@@ -370,7 +379,6 @@
     },
     {
       "id": "c4",
-      "status": "new",
       "type": "contract",
       "method": "GET",
       "endpoint": "/api/search",
@@ -378,21 +386,18 @@
         {
           "name": "q",
           "type": "string",
-          "nullable": false,
-          "status": "new"
+          "nullable": false
         },
         {
           "name": "hits",
           "type": "SearchHit[]",
-          "nullable": false,
-          "status": "new"
+          "nullable": false
         }
       ],
       "description": "Cards, rows and notes on every board that contain q."
     },
     {
       "id": "f12",
-      "status": "new",
       "type": "function",
       "name": "registerAuth",
       "file": "packages/server/src/auth.ts",
@@ -401,7 +406,6 @@
     },
     {
       "id": "f13",
-      "status": "new",
       "type": "function",
       "name": "searchBoards",
       "file": "packages/core/src/search.ts",
@@ -410,7 +414,6 @@
     },
     {
       "id": "f14",
-      "status": "new",
       "type": "function",
       "name": "People",
       "file": "packages/web/src/panels/TopBar.tsx",
@@ -419,7 +422,6 @@
     },
     {
       "id": "r5",
-      "status": "new",
       "type": "rule",
       "text": "Listening beyond this machine needs a team token",
       "condition": "!isLoopback(host) && !token → refuse to start",
@@ -427,10 +429,55 @@
     },
     {
       "id": "d5",
-      "status": "new",
       "type": "decision",
       "text": "One shared token per team, no accounts",
       "reason": "Self-hosted and small teams: a link to share is enough; accounts and roles can come later.",
+      "date": "2026-12-06",
+      "by": "ai"
+    },
+    {
+      "id": "f15",
+      "status": "new",
+      "type": "function",
+      "name": "boardToPrompt",
+      "file": "packages/core/src/export/prompt.ts",
+      "symbol": "boardToPrompt",
+      "description": "The board as plain text for any AI chat: contracts, screens, rules, links as sentences."
+    },
+    {
+      "id": "f16",
+      "status": "new",
+      "type": "function",
+      "name": "rejectPlan",
+      "file": "packages/core/src/ops/reject.ts",
+      "symbol": "rejectPlan",
+      "description": "Last reviewed state of each item, from the change sets; new items go away."
+    },
+    {
+      "id": "f17",
+      "status": "new",
+      "type": "function",
+      "name": "attachScreenshot",
+      "file": "packages/web/src/state/screenshots.ts",
+      "symbol": "attachScreenshot",
+      "description": "Uploads to assets/ and points the Screen card at it; paste with the card selected."
+    },
+    {
+      "id": "r6",
+      "status": "new",
+      "type": "rule",
+      "text": "Reject restores exactly what was reviewed before the AI change",
+      "condition": "first clean `before`, walking the item's ops back",
+      "affects": [
+        "s1.rejectButton"
+      ]
+    },
+    {
+      "id": "d6",
+      "status": "new",
+      "type": "decision",
+      "text": "Board history waits for the server database (Phase 7)",
+      "reason": "Boards move to the server; versions saved there replace git as the source of history.",
       "date": "2026-12-06",
       "by": "ai"
     }
@@ -578,48 +625,83 @@
       "id": "l24",
       "from": "c3.presence",
       "to": "s1.people",
-      "type": "displays",
-      "status": "new"
+      "type": "displays"
     },
     {
       "id": "l25",
       "from": "c4.hits",
       "to": "s1.searchResults",
-      "type": "displays",
-      "status": "new"
+      "type": "displays"
     },
     {
       "id": "l26",
       "from": "s1.people",
       "to": "f14",
-      "type": "calls",
-      "status": "new"
+      "type": "calls"
     },
     {
       "id": "l27",
       "from": "s1.searchResults",
       "to": "f13",
-      "type": "calls",
-      "status": "new"
+      "type": "calls"
     },
     {
       "id": "l28",
       "from": "f14",
       "to": "st2",
-      "type": "uses",
-      "status": "new"
+      "type": "uses"
     },
     {
       "id": "l29",
       "from": "f13",
       "to": "c4",
-      "type": "uses",
-      "status": "new"
+      "type": "uses"
     },
     {
       "id": "l30",
       "from": "f12",
       "to": "c2",
+      "type": "uses"
+    },
+    {
+      "id": "l31",
+      "from": "r6",
+      "to": "s1.rejectButton",
+      "type": "decides",
+      "status": "new"
+    },
+    {
+      "id": "l32",
+      "from": "s1.rejectButton",
+      "to": "f16",
+      "type": "calls",
+      "status": "new"
+    },
+    {
+      "id": "l33",
+      "from": "s1.copyAsPrompt",
+      "to": "f15",
+      "type": "calls",
+      "status": "new"
+    },
+    {
+      "id": "l34",
+      "from": "s1.screenshot",
+      "to": "f17",
+      "type": "calls",
+      "status": "new"
+    },
+    {
+      "id": "l35",
+      "from": "f16",
+      "to": "st1",
+      "type": "uses",
+      "status": "new"
+    },
+    {
+      "id": "l36",
+      "from": "f16",
+      "to": "c3",
       "type": "uses",
       "status": "new"
     }
@@ -636,11 +718,11 @@
   "seq": {
     "c": 4,
     "st": 2,
-    "f": 14,
+    "f": 17,
     "s": 1,
-    "r": 5,
-    "l": 30,
-    "d": 5,
+    "r": 6,
+    "l": 36,
+    "d": 6,
     "n": 1
   },
   "updatedAt": "2026-12-06T12:00:00.000Z"

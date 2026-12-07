@@ -209,10 +209,10 @@ export function gettingStartedSketch(): FreeElement[] {
 /** Phase status for "LogicBoard (self)", drawn above the typed cards. */
 export function selfBoardSketch(): FreeElement[] {
   const s = new Sketch('self');
-  s.text(0, -380, 'LogicBoard (self): what is built', { fontSize: 28 });
+  s.text(0, -420, 'LogicBoard (self): what is built', { fontSize: 28 });
   s.text(
     0,
-    -336,
+    -376,
     'The cards below describe LogicBoard itself, written through the same operations as the MCP tools.',
     {
       fontSize: 16,
@@ -221,10 +221,10 @@ export function selfBoardSketch(): FreeElement[] {
   );
   s.box(
     0,
-    -300,
+    -340,
     760,
-    170,
-    'Phase 1 ✓ boards, free drawing → layout.json, live reload from disk\nPhase 2 ✓ typed cards, links, lanes, inspector, 19 MCP tools\nPhase 3 ✓ review mode, field diff, export PNG / SVG / .excalidraw / MD\nPhase 4 ✓ code awareness: symbol warnings, sync_from_code, update_card\nPhase 5 ✓ team mode: token, live cursors, templates, search, Jira links',
+    205,
+    'Phase 1 ✓ boards, free drawing → layout.json, live reload from disk\nPhase 2 ✓ typed cards, links, lanes, inspector, 19 MCP tools\nPhase 3 ✓ review mode, field diff, export PNG / SVG / .excalidraw / MD\nPhase 4 ✓ code awareness: symbol warnings, sync_from_code, update_card\nPhase 5 ✓ team mode: token, live cursors, templates, search, Jira links\nPhase 6 ✓ copy as prompt, screenshots on screens, reject · next: accounts',
     { fill: '#fff7ae', stroke: '#a89a2e', fontSize: 18, align: 'left' },
   );
   return s.build();

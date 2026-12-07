@@ -38,7 +38,7 @@ LogicBoard is a local whiteboard with **one board per feature**. Its cards are A
 | `update_card`                       | Change a card's own properties, e.g. a Function card's `file`, `symbol` or `line` |
 | `remove_card`                       | Remove a card (shown as removed until the person reviews it)                      |
 | `sync_from_code`                    | Compare the board with changed code; returns proposals, writes nothing            |
-| `export_board`                      | Write the board as Markdown, PNG, SVG or `.excalidraw` to `.logicboard/exports/`  |
+| `export_board`                      | Write the board as Markdown, a prompt block (`prompt`), PNG, SVG or `.excalidraw` |
 | `draw_raw`                          | Escape hatch: free Excalidraw shapes, only when no card type fits                 |
 
 **Good to know**

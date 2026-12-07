@@ -1,6 +1,6 @@
 # Phase 6 plan: finish the BRD requirements
 
-Status: **in progress** (Dec 7, 2026). You picked FR-23, FR-10, FR-20 and FR-21. FR-26 (RTL) is dropped; publishing to npm waits.
+Status: **done** (Dec 7, 2026). You picked FR-23, FR-10, FR-20 and FR-21. FR-26 (RTL) is dropped; publishing to npm waits.
 
 ## Steps
 

@@ -1,10 +1,10 @@
-# Known issues and follow-ups (updated after Phase 5, Dec 7, 2026)
+# Known issues and follow-ups (updated after Phase 6, Dec 7, 2026)
 
 You asked me to log issues for the end instead of stopping. None of these block the MVP. In rough order of importance:
 
 ## Behaviour
 
-1. **No "reject" or revert of a change set** (FR-20 is a Could). Review mode only accepts. To undo an AI change, edit the card or ask the agent. Follow-up: a "Revert change set" action that applies the inverse of the ops stored in `changesets/<id>.json`.
+1. ~~No reject~~: done in Phase 6 (Reject / Reject all). Reject works per card (with its links and notes), not per row, and a person's later edit to a rejected card is dropped with it.
 2. **PNG / SVG / .excalidraw exports need an open board tab** (decided in PHASE3_PLAN). Without a tab, MCP `export_board`, `get_board format=png` and `logicboard export` return a clear 503 or error telling you to open the board; Markdown works everywhere. Follow-up if this hurts: optional headless rendering with the pre-installed Chromium.
 3. **Badges pile up until accepted.** Every AI write since the last review stays NEW / CHANGED. Accept all in review mode clears them. Intended, but large boards with many old changes get noisy.
 4. **A board an agent creates does not open in the browser by itself.** It shows up in the sidebar live; click it. A follow-up could focus a new board when nothing else is open.
@@ -40,4 +40,10 @@ You asked me to log issues for the end instead of stopping. None of these block 
 22. **Templates are a fixed list** (blank, api-screen, bug, refactor). Custom templates from a repo folder would be a small follow-up.
 23. **Search is substring only** (no fuzzy match, no ranking beyond "card name first"), and it searches archived boards too.
 24. **RTL (Arabic, Kurdish)** is not done yet (FR-26), as decided.
+
+## Phase 6
+
+25. **Screenshots are stored per board** in `assets/`. Replacing one leaves the old file there (harmless; delete old `shot-*` files by hand if the folder grows). Dropping an image straight onto a card on the canvas still makes a free image; use paste with the card selected, or the inspector.
+26. **"Copy as prompt" needs clipboard permission**, which browsers only give on `http://localhost` / `127.0.0.1` or HTTPS. On a team server over plain HTTP, use `logicboard export <board> --format prompt` or MCP `export_board format=prompt` instead.
+27. **History (FR-21) moved to Phase 7**, because boards move to the server's database there.
 

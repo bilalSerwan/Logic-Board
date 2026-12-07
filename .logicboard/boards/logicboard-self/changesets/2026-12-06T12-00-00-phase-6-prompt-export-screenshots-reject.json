@@ -1,72 +1,11 @@
 {
-  "id": "2026-12-06T12-00-00-phase-5-team-mode",
+  "id": "2026-12-06T12-00-00-phase-6-prompt-export-screenshots-reject",
   "boardId": "logicboard-self",
-  "title": "Phase 5: team mode",
+  "title": "Phase 6: prompt export, screenshots, reject",
   "author": "ai",
   "client": "claude-code",
   "startedAt": "2026-12-06T12:00:00.000Z",
   "ops": [
-    {
-      "op": "update",
-      "target": "card",
-      "id": "c2",
-      "before": {
-        "id": "c2",
-        "type": "contract",
-        "method": "POST",
-        "endpoint": "/mcp",
-        "fields": [
-          {
-            "name": "jsonrpc",
-            "type": "\"2.0\"",
-            "nullable": false
-          },
-          {
-            "name": "method",
-            "type": "string",
-            "nullable": false
-          },
-          {
-            "name": "params",
-            "type": "object",
-            "nullable": true
-          }
-        ],
-        "description": "MCP Streamable HTTP: 21 tools (sync_from_code, update_card new), one session per agent. `logicboard mcp` bridges stdio here."
-      },
-      "after": {
-        "id": "c2",
-        "status": "changed",
-        "type": "contract",
-        "method": "POST",
-        "endpoint": "/mcp",
-        "fields": [
-          {
-            "name": "jsonrpc",
-            "type": "\"2.0\"",
-            "nullable": false
-          },
-          {
-            "name": "method",
-            "type": "string",
-            "nullable": false
-          },
-          {
-            "name": "params",
-            "type": "object",
-            "nullable": true
-          },
-          {
-            "name": "authorization",
-            "type": "Bearer",
-            "nullable": true,
-            "status": "new"
-          }
-        ],
-        "description": "MCP Streamable HTTP: 22 tools (search new, create_board templates), one session per agent. In team mode remote agents send the token."
-      },
-      "at": "2026-12-06T12:00:00.000Z"
-    },
     {
       "op": "update",
       "target": "card",
@@ -110,6 +49,11 @@
           {
             "name": "codeStatus",
             "type": "CodeStatus",
+            "nullable": false
+          },
+          {
+            "name": "presence",
+            "type": "Peer[]",
             "nullable": false
           }
         ],
@@ -160,66 +104,16 @@
           {
             "name": "presence",
             "type": "Peer[]",
-            "nullable": false,
+            "nullable": false
+          },
+          {
+            "name": "reject",
+            "type": "ids",
+            "nullable": true,
             "status": "new"
           }
         ],
         "description": "WebSocket: live snapshots out, inspector edits and drags in."
-      },
-      "at": "2026-12-06T12:00:00.000Z"
-    },
-    {
-      "op": "update",
-      "target": "card",
-      "id": "st2",
-      "before": {
-        "id": "st2",
-        "type": "state",
-        "name": "useApp",
-        "keys": [
-          {
-            "name": "current",
-            "type": "BoardSnapshot?"
-          },
-          {
-            "name": "selection",
-            "type": "string?"
-          },
-          {
-            "name": "inspectorOpen",
-            "type": "boolean"
-          }
-        ]
-      },
-      "after": {
-        "id": "st2",
-        "status": "changed",
-        "type": "state",
-        "name": "useApp",
-        "keys": [
-          {
-            "name": "current",
-            "type": "BoardSnapshot?"
-          },
-          {
-            "name": "selection",
-            "type": "string?"
-          },
-          {
-            "name": "inspectorOpen",
-            "type": "boolean"
-          },
-          {
-            "name": "peers",
-            "type": "Peer[]",
-            "status": "new"
-          },
-          {
-            "name": "myName",
-            "type": "string",
-            "status": "new"
-          }
-        ]
       },
       "at": "2026-12-06T12:00:00.000Z"
     },
@@ -258,6 +152,15 @@
           },
           {
             "name": "codeSection"
+          },
+          {
+            "name": "people"
+          },
+          {
+            "name": "searchResults"
+          },
+          {
+            "name": "templatePicker"
           }
         ]
       },
@@ -295,15 +198,24 @@
             "name": "codeSection"
           },
           {
-            "name": "people",
+            "name": "people"
+          },
+          {
+            "name": "searchResults"
+          },
+          {
+            "name": "templatePicker"
+          },
+          {
+            "name": "rejectButton",
             "status": "new"
           },
           {
-            "name": "searchResults",
+            "name": "copyAsPrompt",
             "status": "new"
           },
           {
-            "name": "templatePicker",
+            "name": "screenshot",
             "status": "new"
           }
         ]
@@ -313,100 +225,74 @@
     {
       "op": "add",
       "target": "card",
-      "id": "c4",
+      "id": "f15",
       "after": {
-        "id": "c4",
-        "status": "new",
-        "type": "contract",
-        "method": "GET",
-        "endpoint": "/api/search",
-        "fields": [
-          {
-            "name": "q",
-            "type": "string",
-            "nullable": false,
-            "status": "new"
-          },
-          {
-            "name": "hits",
-            "type": "SearchHit[]",
-            "nullable": false,
-            "status": "new"
-          }
-        ],
-        "description": "Cards, rows and notes on every board that contain q."
-      },
-      "at": "2026-12-06T12:00:00.000Z"
-    },
-    {
-      "op": "add",
-      "target": "card",
-      "id": "f12",
-      "after": {
-        "id": "f12",
+        "id": "f15",
         "status": "new",
         "type": "function",
-        "name": "registerAuth",
-        "file": "packages/server/src/auth.ts",
-        "symbol": "registerAuth",
-        "description": "Team token on every page, API call, WebSocket and MCP request; ?token= link sets a cookie."
+        "name": "boardToPrompt",
+        "file": "packages/core/src/export/prompt.ts",
+        "symbol": "boardToPrompt",
+        "description": "The board as plain text for any AI chat: contracts, screens, rules, links as sentences."
       },
       "at": "2026-12-06T12:00:00.000Z"
     },
     {
       "op": "add",
       "target": "card",
-      "id": "f13",
+      "id": "f16",
       "after": {
-        "id": "f13",
+        "id": "f16",
         "status": "new",
         "type": "function",
-        "name": "searchBoards",
-        "file": "packages/core/src/search.ts",
-        "symbol": "searchBoards",
-        "description": "In-memory substring search over every board; card names first."
+        "name": "rejectPlan",
+        "file": "packages/core/src/ops/reject.ts",
+        "symbol": "rejectPlan",
+        "description": "Last reviewed state of each item, from the change sets; new items go away."
       },
       "at": "2026-12-06T12:00:00.000Z"
     },
     {
       "op": "add",
       "target": "card",
-      "id": "f14",
+      "id": "f17",
       "after": {
-        "id": "f14",
+        "id": "f17",
         "status": "new",
         "type": "function",
-        "name": "People",
-        "file": "packages/web/src/panels/TopBar.tsx",
-        "symbol": "People",
-        "description": "Avatars of everyone on the board; click your own to set your name."
+        "name": "attachScreenshot",
+        "file": "packages/web/src/state/screenshots.ts",
+        "symbol": "attachScreenshot",
+        "description": "Uploads to assets/ and points the Screen card at it; paste with the card selected."
       },
       "at": "2026-12-06T12:00:00.000Z"
     },
     {
       "op": "add",
       "target": "card",
-      "id": "r5",
+      "id": "r6",
       "after": {
-        "id": "r5",
+        "id": "r6",
         "status": "new",
         "type": "rule",
-        "text": "Listening beyond this machine needs a team token",
-        "condition": "!isLoopback(host) && !token → refuse to start",
-        "affects": []
+        "text": "Reject restores exactly what was reviewed before the AI change",
+        "condition": "first clean `before`, walking the item's ops back",
+        "affects": [
+          "s1.rejectButton"
+        ]
       },
       "at": "2026-12-06T12:00:00.000Z"
     },
     {
       "op": "add",
       "target": "card",
-      "id": "d5",
+      "id": "d6",
       "after": {
-        "id": "d5",
+        "id": "d6",
         "status": "new",
         "type": "decision",
-        "text": "One shared token per team, no accounts",
-        "reason": "Self-hosted and small teams: a link to share is enough; accounts and roles can come later.",
+        "text": "Board history waits for the server database (Phase 7)",
+        "reason": "Boards move to the server; versions saved there replace git as the source of history.",
         "date": "2026-12-06",
         "by": "ai"
       },
@@ -415,12 +301,12 @@
     {
       "op": "add",
       "target": "link",
-      "id": "l24",
+      "id": "l31",
       "after": {
-        "id": "l24",
-        "from": "c3.presence",
-        "to": "s1.people",
-        "type": "displays",
+        "id": "l31",
+        "from": "r6",
+        "to": "s1.rejectButton",
+        "type": "decides",
         "status": "new"
       },
       "at": "2026-12-06T12:00:00.000Z"
@@ -428,24 +314,11 @@
     {
       "op": "add",
       "target": "link",
-      "id": "l25",
+      "id": "l32",
       "after": {
-        "id": "l25",
-        "from": "c4.hits",
-        "to": "s1.searchResults",
-        "type": "displays",
-        "status": "new"
-      },
-      "at": "2026-12-06T12:00:00.000Z"
-    },
-    {
-      "op": "add",
-      "target": "link",
-      "id": "l26",
-      "after": {
-        "id": "l26",
-        "from": "s1.people",
-        "to": "f14",
+        "id": "l32",
+        "from": "s1.rejectButton",
+        "to": "f16",
         "type": "calls",
         "status": "new"
       },
@@ -454,11 +327,11 @@
     {
       "op": "add",
       "target": "link",
-      "id": "l27",
+      "id": "l33",
       "after": {
-        "id": "l27",
-        "from": "s1.searchResults",
-        "to": "f13",
+        "id": "l33",
+        "from": "s1.copyAsPrompt",
+        "to": "f15",
         "type": "calls",
         "status": "new"
       },
@@ -467,11 +340,24 @@
     {
       "op": "add",
       "target": "link",
-      "id": "l28",
+      "id": "l34",
       "after": {
-        "id": "l28",
-        "from": "f14",
-        "to": "st2",
+        "id": "l34",
+        "from": "s1.screenshot",
+        "to": "f17",
+        "type": "calls",
+        "status": "new"
+      },
+      "at": "2026-12-06T12:00:00.000Z"
+    },
+    {
+      "op": "add",
+      "target": "link",
+      "id": "l35",
+      "after": {
+        "id": "l35",
+        "from": "f16",
+        "to": "st1",
         "type": "uses",
         "status": "new"
       },
@@ -480,24 +366,11 @@
     {
       "op": "add",
       "target": "link",
-      "id": "l29",
+      "id": "l36",
       "after": {
-        "id": "l29",
-        "from": "f13",
-        "to": "c4",
-        "type": "uses",
-        "status": "new"
-      },
-      "at": "2026-12-06T12:00:00.000Z"
-    },
-    {
-      "op": "add",
-      "target": "link",
-      "id": "l30",
-      "after": {
-        "id": "l30",
-        "from": "f12",
-        "to": "c2",
+        "id": "l36",
+        "from": "f16",
+        "to": "c3",
         "type": "uses",
         "status": "new"
       },
